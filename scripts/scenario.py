@@ -267,7 +267,8 @@ def check_descriptions(path: Path, template: dict) -> list[str]:
 
 
 def run_bicep(root: Path, *arguments: str) -> list[str]:
-    bicep = os.environ.get("BICEP") or shutil.which("bicep") or str(Path.home() / ".azure/bin/bicep")
+    installed = Path.home() / ".azure/bin/bicep"
+    bicep = os.environ.get("BICEP") or (str(installed) if installed.is_file() else "bicep")
     try:
         result = subprocess.run([bicep, *arguments], cwd=root, capture_output=True, text=True, check=False)
     except FileNotFoundError as error:

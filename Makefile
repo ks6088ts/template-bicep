@@ -12,7 +12,8 @@ TENANT_ID ?= $(shell az account show --query tenantId --output tsv)
 # Bicep
 # Single source of the Bicep version: main.json embeds it, so every environment must use the same one.
 BICEP_VERSION ?= v0.43.8
-BICEP ?= $(shell command -v bicep || echo $(HOME)/.azure/bin/bicep)
+# Prefer the binary from 'make install-bicep': hosted runners ship another version in PATH.
+BICEP ?= $(firstword $(wildcard $(HOME)/.azure/bin/bicep) bicep)
 PYTHON ?= python3
 export BICEP
 SCENARIO ?= hello_world
@@ -49,7 +50,7 @@ install-bicep: ## install the pinned Bicep CLI
 .PHONY: _bicep-version
 _bicep-version:
 	@$(BICEP) --version | grep -qF "version $(BICEP_VERSION:v%=%) " || { \
-		echo "Error: Bicep $(BICEP_VERSION) is required. Run 'make install-bicep'." ; \
+		echo "Error: Bicep $(BICEP_VERSION) is required, but $(BICEP) is another version or missing. Run 'make install-bicep'." ; \
 		exit 1 ; \
 	}
 
