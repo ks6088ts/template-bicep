@@ -6,10 +6,116 @@
     "_generator": {
       "name": "bicep",
       "version": "0.43.8.12551",
-      "templateHash": "9200364368769478448"
+      "templateHash": "124613848207567308"
     }
   },
   "definitions": {
+    "blobContainerSpec": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "metadata": {
+            "description": "The container name."
+          }
+        },
+        "publicAccess": {
+          "type": "string",
+          "allowedValues": [
+            "Blob",
+            "Container",
+            "None"
+          ],
+          "nullable": true,
+          "metadata": {
+            "description": "Public access level. Defaults to None."
+          }
+        }
+      },
+      "metadata": {
+        "description": "A blob container to create.",
+        "__bicep_imported_from!": {
+          "sourceTemplate": "../../modules/storage_account/main.bicep"
+        }
+      }
+    },
+    "fileShareSpec": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "metadata": {
+            "description": "The file share name."
+          }
+        },
+        "shareQuota": {
+          "type": "int",
+          "nullable": true,
+          "metadata": {
+            "description": "Quota in GiB. Defaults to 100."
+          }
+        },
+        "accessTier": {
+          "type": "string",
+          "allowedValues": [
+            "Cool",
+            "Hot",
+            "TransactionOptimized"
+          ],
+          "nullable": true,
+          "metadata": {
+            "description": "Access tier. Defaults to TransactionOptimized."
+          }
+        }
+      },
+      "metadata": {
+        "description": "A file share to create.",
+        "__bicep_imported_from!": {
+          "sourceTemplate": "../../modules/storage_account/main.bicep"
+        }
+      }
+    },
+    "queueSpec": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "metadata": {
+            "description": "The queue name."
+          }
+        },
+        "metadata": {
+          "type": "object",
+          "nullable": true,
+          "metadata": {
+            "description": "Queue metadata."
+          }
+        }
+      },
+      "metadata": {
+        "description": "A queue to create.",
+        "__bicep_imported_from!": {
+          "sourceTemplate": "../../modules/storage_account/main.bicep"
+        }
+      }
+    },
+    "tableSpec": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "metadata": {
+            "description": "The table name."
+          }
+        }
+      },
+      "metadata": {
+        "description": "A table to create.",
+        "__bicep_imported_from!": {
+          "sourceTemplate": "../../modules/storage_account/main.bicep"
+        }
+      }
+    },
     "uamiReference": {
       "type": "object",
       "properties": {
@@ -27,60 +133,104 @@
         }
       },
       "metadata": {
-        "description": "Reference to an existing User Assigned Managed Identity (UAMI)."
-      }
-    },
-    "uamiRolePair": {
-      "type": "object",
-      "properties": {
-        "uamiIndex": {
-          "type": "int",
-          "metadata": {
-            "description": "Index of the UAMI in `existingUserAssignedIdentities` whose principalId receives the role."
-          }
-        },
-        "roleDefinitionGuid": {
-          "type": "string",
-          "metadata": {
-            "description": "Role definition GUID to grant at Storage Account scope."
-          }
+        "description": "Reference to an existing User Assigned Managed Identity (UAMI).",
+        "__bicep_imported_from!": {
+          "sourceTemplate": "../../modules/role_assignments/main.bicep"
         }
-      },
-      "metadata": {
-        "description": "A (UAMI, role definition) pair for granting storage data permissions to an existing UAMI at Storage Account scope."
-      }
-    },
-    "principalRolePair": {
-      "type": "object",
-      "properties": {
-        "principalId": {
-          "type": "string",
-          "metadata": {
-            "description": "The Microsoft Entra principal (object) ID that receives the role."
-          }
-        },
-        "principalType": {
-          "type": "string",
-          "allowedValues": [
-            "ServicePrincipal",
-            "User"
-          ],
-          "metadata": {
-            "description": "The principal type for the role assignment."
-          }
-        },
-        "roleDefinitionGuid": {
-          "type": "string",
-          "metadata": {
-            "description": "Role definition GUID to grant at Storage Account scope."
-          }
-        }
-      },
-      "metadata": {
-        "description": "A (principal, role definition) pair for granting storage data permissions to an existing service principal or user at Storage Account scope."
       }
     }
   },
+  "functions": [
+    {
+      "namespace": "_1",
+      "members": {
+        "alphanumericName": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "value"
+            },
+            {
+              "type": "int",
+              "name": "maxLength"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[take(toLower(replace(replace(parameters('value'), '_', ''), '-', '')), parameters('maxLength'))]"
+          },
+          "metadata": {
+            "description": "Lowercases a resource name, removes underscores and hyphens, and truncates it to the service limit.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../modules/naming/main.bicep"
+            }
+          }
+        },
+        "deploymentName": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "name"
+            },
+            {
+              "type": "string",
+              "name": "component"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[format('{0}-{1}-deployment', take(parameters('name'), sub(64, length(format('-{0}-deployment', parameters('component'))))), parameters('component'))]"
+          },
+          "metadata": {
+            "description": "Name of a module deployment. Only the scenario name is truncated to fit the 64-character ARM limit, so components stay unique.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../modules/naming/main.bicep"
+            }
+          }
+        },
+        "hyphenatedName": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "value"
+            },
+            {
+              "type": "int",
+              "name": "maxLength"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[take(toLower(replace(parameters('value'), '_', '-')), parameters('maxLength'))]"
+          },
+          "metadata": {
+            "description": "Lowercases a resource name, replaces underscores with hyphens, and truncates it to the service limit.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../modules/naming/main.bicep"
+            }
+          }
+        },
+        "resourceGroupName": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "name"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[format('rg-templatebicep-{0}', parameters('name'))]"
+          },
+          "metadata": {
+            "description": "Name of the resource group that a scenario creates.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../modules/naming/main.bicep"
+            }
+          }
+        }
+      }
+    }
+  ],
   "parameters": {
     "name": {
       "type": "string",
@@ -172,46 +322,58 @@
     },
     "blobContainers": {
       "type": "array",
+      "items": {
+        "$ref": "#/definitions/blobContainerSpec"
+      },
       "defaultValue": [
         {
           "name": "default"
         }
       ],
       "metadata": {
-        "description": "Blob containers to create. Each element: { name: string, publicAccess?: None|Blob|Container }"
+        "description": "Blob containers to create"
       }
     },
     "queues": {
       "type": "array",
+      "items": {
+        "$ref": "#/definitions/queueSpec"
+      },
       "defaultValue": [
         {
           "name": "default"
         }
       ],
       "metadata": {
-        "description": "Queues to create. Each element: { name: string, metadata?: object }"
+        "description": "Queues to create"
       }
     },
     "tables": {
       "type": "array",
+      "items": {
+        "$ref": "#/definitions/tableSpec"
+      },
       "defaultValue": [
         {
           "name": "default"
         }
       ],
       "metadata": {
-        "description": "Tables to create. Each element: { name: string }"
+        "description": "Tables to create"
       }
     },
     "fileShares": {
       "type": "array",
+      "items": {
+        "$ref": "#/definitions/fileShareSpec"
+      },
       "defaultValue": [
         {
           "name": "default"
         }
       ],
       "metadata": {
-        "description": "File shares to create. Each element: { name: string, shareQuota?: int, accessTier?: TransactionOptimized|Hot|Cool }"
+        "description": "File shares to create"
       }
     },
     "existingUserAssignedIdentities": {
@@ -221,7 +383,7 @@
       },
       "defaultValue": [],
       "metadata": {
-        "description": "Optional. Array of existing User Assigned Managed Identities (UAMI) to grant storage data permissions. Defaults to an empty array, in which case no UAMI is granted."
+        "description": "Optional. Existing User Assigned Managed Identities (UAMI) to grant storage data permissions. Leave empty to skip."
       }
     },
     "existingServicePrincipalObjectIds": {
@@ -231,7 +393,7 @@
       },
       "defaultValue": [],
       "metadata": {
-        "description": "Optional. Array of object (principal) IDs of existing Microsoft Entra service principals to grant storage data permissions. Defaults to an empty array."
+        "description": "Optional. Object (principal) IDs of existing Microsoft Entra service principals to grant storage data permissions. Use the object ID of the Enterprise Application, not the application (client) ID. Leave empty to skip."
       }
     },
     "existingUserObjectIds": {
@@ -241,7 +403,7 @@
       },
       "defaultValue": [],
       "metadata": {
-        "description": "Optional. Array of object IDs of existing Microsoft Entra users to grant storage data permissions. Defaults to an empty array."
+        "description": "Optional. Object IDs of existing Microsoft Entra users to grant storage data permissions. Leave empty to skip."
       }
     },
     "roleDefinitionIds": {
@@ -256,7 +418,7 @@
         "69566ab7-960f-475b-8e7c-b3118f30c6bd"
       ],
       "metadata": {
-        "description": "Role definition GUIDs assigned to every existing UAMI, service principal, and user at Storage Account scope."
+        "description": "Role definition GUIDs assigned to every existing UAMI, service principal, and user at Storage Account scope. Defaults to the Storage Blob / Queue / Table Data Contributor and Storage File Data Privileged Contributor roles."
       }
     },
     "enableObservability": {
@@ -268,30 +430,17 @@
     }
   },
   "variables": {
-    "resourceGroupName": "[format('rg-templatebicep-{0}', parameters('name'))]",
+    "resourceGroupName": "[_1.resourceGroupName(parameters('name'))]",
     "suffix": "[uniqueString(subscription().id, parameters('name'))]",
-    "storageAccountName": "[take(toLower(replace(replace(format('st{0}{1}', parameters('name'), variables('suffix')), '_', ''), '-', '')), 24)]",
-    "logAnalyticsWorkspaceName": "[take(toLower(replace(format('law-{0}', parameters('name')), '_', '-')), 63)]",
-    "storageDiagnosticSettingsName": "[take(format('diag-{0}', variables('storageAccountName')), 64)]",
-    "uamiRolePairs": "[flatten(map(range(0, length(parameters('existingUserAssignedIdentities'))), lambda('uamiIndex', map(parameters('roleDefinitionIds'), lambda('role', createObject('uamiIndex', lambdaVariables('uamiIndex'), 'roleDefinitionGuid', lambdaVariables('role')))))))]",
-    "principalRolePairs": "[concat(flatten(map(parameters('existingServicePrincipalObjectIds'), lambda('pid', map(parameters('roleDefinitionIds'), lambda('role', createObject('principalId', lambdaVariables('pid'), 'principalType', 'ServicePrincipal', 'roleDefinitionGuid', lambdaVariables('role'))))))), flatten(map(parameters('existingUserObjectIds'), lambda('pid', map(parameters('roleDefinitionIds'), lambda('role', createObject('principalId', lambdaVariables('pid'), 'principalType', 'User', 'roleDefinitionGuid', lambdaVariables('role'))))))))]"
+    "storageAccountName": "[_1.alphanumericName(format('st{0}{1}', parameters('name'), variables('suffix')), 24)]",
+    "logAnalyticsWorkspaceName": "[_1.hyphenatedName(format('law-{0}', parameters('name')), 63)]",
+    "storageDiagnosticSettingsName": "[take(format('diag-{0}', variables('storageAccountName')), 64)]"
   },
   "resources": {
-    "uamis": {
-      "copy": {
-        "name": "uamis",
-        "count": "[length(parameters('existingUserAssignedIdentities'))]"
-      },
-      "existing": true,
-      "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
-      "apiVersion": "2024-11-30",
-      "resourceGroup": "[parameters('existingUserAssignedIdentities')[copyIndex()].resourceGroup]",
-      "name": "[parameters('existingUserAssignedIdentities')[copyIndex()].name]"
-    },
     "resourceGroup": {
       "type": "Microsoft.Resources/deployments",
       "apiVersion": "2025-04-01",
-      "name": "[take(format('{0}-rg-deployment', parameters('name')), 64)]",
+      "name": "[_1.deploymentName(parameters('name'), 'rg')]",
       "location": "[deployment().location]",
       "properties": {
         "expressionEvaluationOptions": {
@@ -380,7 +529,7 @@
     "storageAccount": {
       "type": "Microsoft.Resources/deployments",
       "apiVersion": "2025-04-01",
-      "name": "[take(format('{0}-storage-deployment', parameters('name')), 64)]",
+      "name": "[_1.deploymentName(parameters('name'), 'storage')]",
       "resourceGroup": "[variables('resourceGroupName')]",
       "properties": {
         "expressionEvaluationOptions": {
@@ -430,12 +579,113 @@
         },
         "template": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "languageVersion": "2.0",
           "contentVersion": "1.0.0.0",
           "metadata": {
             "_generator": {
               "name": "bicep",
               "version": "0.43.8.12551",
-              "templateHash": "1675377928906990828"
+              "templateHash": "9168660206292695841"
+            }
+          },
+          "definitions": {
+            "blobContainerSpec": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "The container name."
+                  }
+                },
+                "publicAccess": {
+                  "type": "string",
+                  "allowedValues": [
+                    "Blob",
+                    "Container",
+                    "None"
+                  ],
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Public access level. Defaults to None."
+                  }
+                }
+              },
+              "metadata": {
+                "__bicep_export!": true,
+                "description": "A blob container to create."
+              }
+            },
+            "queueSpec": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "The queue name."
+                  }
+                },
+                "metadata": {
+                  "type": "object",
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Queue metadata."
+                  }
+                }
+              },
+              "metadata": {
+                "__bicep_export!": true,
+                "description": "A queue to create."
+              }
+            },
+            "tableSpec": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "The table name."
+                  }
+                }
+              },
+              "metadata": {
+                "__bicep_export!": true,
+                "description": "A table to create."
+              }
+            },
+            "fileShareSpec": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "The file share name."
+                  }
+                },
+                "shareQuota": {
+                  "type": "int",
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Quota in GiB. Defaults to 100."
+                  }
+                },
+                "accessTier": {
+                  "type": "string",
+                  "allowedValues": [
+                    "Cool",
+                    "Hot",
+                    "TransactionOptimized"
+                  ],
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Access tier. Defaults to TransactionOptimized."
+                  }
+                }
+              },
+              "metadata": {
+                "__bicep_export!": true,
+                "description": "A file share to create."
+              }
             }
           },
           "parameters": {
@@ -548,46 +798,58 @@
             },
             "blobContainers": {
               "type": "array",
+              "items": {
+                "$ref": "#/definitions/blobContainerSpec"
+              },
               "defaultValue": [
                 {
                   "name": "default"
                 }
               ],
               "metadata": {
-                "description": "Blob containers to create. Each element: { name: string, publicAccess?: None|Blob|Container }"
+                "description": "Blob containers to create"
               }
             },
             "queues": {
               "type": "array",
+              "items": {
+                "$ref": "#/definitions/queueSpec"
+              },
               "defaultValue": [
                 {
                   "name": "default"
                 }
               ],
               "metadata": {
-                "description": "Queues to create. Each element: { name: string, metadata?: object }"
+                "description": "Queues to create"
               }
             },
             "tables": {
               "type": "array",
+              "items": {
+                "$ref": "#/definitions/tableSpec"
+              },
               "defaultValue": [
                 {
                   "name": "default"
                 }
               ],
               "metadata": {
-                "description": "Tables to create. Each element: { name: string }"
+                "description": "Tables to create"
               }
             },
             "fileShares": {
               "type": "array",
+              "items": {
+                "$ref": "#/definitions/fileShareSpec"
+              },
               "defaultValue": [
                 {
                   "name": "default"
                 }
               ],
               "metadata": {
-                "description": "File shares to create. Each element: { name: string, shareQuota?: int, accessTier?: TransactionOptimized|Hot|Cool }"
+                "description": "File shares to create"
               }
             },
             "blobSoftDeleteRetentionDays": {
@@ -660,8 +922,8 @@
             "supportsFile": "[or(equals(parameters('kind'), 'StorageV2'), equals(parameters('kind'), 'FileStorage'))]",
             "storageAccountProperties": "[union(createObject('allowSharedKeyAccess', parameters('allowSharedKeyAccess'), 'defaultToOAuthAuthentication', true(), 'allowBlobPublicAccess', false(), 'allowCrossTenantReplication', false(), 'supportsHttpsTrafficOnly', true(), 'minimumTlsVersion', parameters('minimumTlsVersion'), 'publicNetworkAccess', parameters('publicNetworkAccess'), 'networkAcls', createObject('bypass', 'AzureServices', 'defaultAction', parameters('networkAclsDefaultAction'))), if(equals(parameters('kind'), 'StorageV2'), createObject('accessTier', parameters('accessTier'), 'isHnsEnabled', parameters('enableHierarchicalNamespace')), createObject()))]"
           },
-          "resources": [
-            {
+          "resources": {
+            "storageAccount": {
               "type": "Microsoft.Storage/storageAccounts",
               "apiVersion": "2024-01-01",
               "name": "[parameters('name')]",
@@ -673,7 +935,7 @@
               "kind": "[parameters('kind')]",
               "properties": "[variables('storageAccountProperties')]"
             },
-            {
+            "blobService": {
               "condition": "[variables('supportsBlob')]",
               "type": "Microsoft.Storage/storageAccounts/blobServices",
               "apiVersion": "2024-01-01",
@@ -693,28 +955,28 @@
                 }
               },
               "dependsOn": [
-                "[resourceId('Microsoft.Storage/storageAccounts', parameters('name'))]"
+                "storageAccount"
               ]
             },
-            {
+            "queueService": {
               "condition": "[variables('supportsQueueAndTable')]",
               "type": "Microsoft.Storage/storageAccounts/queueServices",
               "apiVersion": "2024-01-01",
               "name": "[format('{0}/{1}', parameters('name'), 'default')]",
               "dependsOn": [
-                "[resourceId('Microsoft.Storage/storageAccounts', parameters('name'))]"
+                "storageAccount"
               ]
             },
-            {
+            "tableService": {
               "condition": "[variables('supportsQueueAndTable')]",
               "type": "Microsoft.Storage/storageAccounts/tableServices",
               "apiVersion": "2024-01-01",
               "name": "[format('{0}/{1}', parameters('name'), 'default')]",
               "dependsOn": [
-                "[resourceId('Microsoft.Storage/storageAccounts', parameters('name'))]"
+                "storageAccount"
               ]
             },
-            {
+            "fileService": {
               "condition": "[variables('supportsFile')]",
               "type": "Microsoft.Storage/storageAccounts/fileServices",
               "apiVersion": "2024-01-01",
@@ -726,10 +988,10 @@
                 }
               },
               "dependsOn": [
-                "[resourceId('Microsoft.Storage/storageAccounts', parameters('name'))]"
+                "storageAccount"
               ]
             },
-            {
+            "blobContainerResources": {
               "copy": {
                 "name": "blobContainerResources",
                 "count": "[length(parameters('blobContainers'))]"
@@ -742,10 +1004,10 @@
                 "publicAccess": "[coalesce(tryGet(parameters('blobContainers')[copyIndex()], 'publicAccess'), 'None')]"
               },
               "dependsOn": [
-                "[resourceId('Microsoft.Storage/storageAccounts/blobServices', parameters('name'), 'default')]"
+                "blobService"
               ]
             },
-            {
+            "queueResources": {
               "copy": {
                 "name": "queueResources",
                 "count": "[length(parameters('queues'))]"
@@ -758,10 +1020,10 @@
                 "metadata": "[coalesce(tryGet(parameters('queues')[copyIndex()], 'metadata'), createObject())]"
               },
               "dependsOn": [
-                "[resourceId('Microsoft.Storage/storageAccounts/queueServices', parameters('name'), 'default')]"
+                "queueService"
               ]
             },
-            {
+            "tableResources": {
               "copy": {
                 "name": "tableResources",
                 "count": "[length(parameters('tables'))]"
@@ -771,10 +1033,10 @@
               "apiVersion": "2024-01-01",
               "name": "[format('{0}/{1}/{2}', parameters('name'), 'default', parameters('tables')[copyIndex()].name)]",
               "dependsOn": [
-                "[resourceId('Microsoft.Storage/storageAccounts/tableServices', parameters('name'), 'default')]"
+                "tableService"
               ]
             },
-            {
+            "fileShareResources": {
               "copy": {
                 "name": "fileShareResources",
                 "count": "[length(parameters('fileShares'))]"
@@ -784,14 +1046,14 @@
               "apiVersion": "2024-01-01",
               "name": "[format('{0}/{1}/{2}', parameters('name'), 'default', parameters('fileShares')[copyIndex()].name)]",
               "properties": {
-                "shareQuota": "[int(coalesce(tryGet(parameters('fileShares')[copyIndex()], 'shareQuota'), 100))]",
+                "shareQuota": "[coalesce(tryGet(parameters('fileShares')[copyIndex()], 'shareQuota'), 100)]",
                 "accessTier": "[coalesce(tryGet(parameters('fileShares')[copyIndex()], 'accessTier'), 'TransactionOptimized')]"
               },
               "dependsOn": [
-                "[resourceId('Microsoft.Storage/storageAccounts/fileServices', parameters('name'), 'default')]"
+                "fileService"
               ]
             }
-          ],
+          },
           "outputs": {
             "id": {
               "type": "string",
@@ -812,42 +1074,42 @@
               "metadata": {
                 "description": "The primary endpoints of the Storage Account"
               },
-              "value": "[reference(resourceId('Microsoft.Storage/storageAccounts', parameters('name')), '2024-01-01').primaryEndpoints]"
+              "value": "[reference('storageAccount').primaryEndpoints]"
             },
             "blobEndpoint": {
               "type": "string",
               "metadata": {
                 "description": "The blob endpoint (empty when not available)"
               },
-              "value": "[coalesce(tryGet(reference(resourceId('Microsoft.Storage/storageAccounts', parameters('name')), '2024-01-01').primaryEndpoints, 'blob'), '')]"
+              "value": "[coalesce(tryGet(reference('storageAccount').primaryEndpoints, 'blob'), '')]"
             },
             "queueEndpoint": {
               "type": "string",
               "metadata": {
                 "description": "The queue endpoint (empty when not available)"
               },
-              "value": "[coalesce(tryGet(reference(resourceId('Microsoft.Storage/storageAccounts', parameters('name')), '2024-01-01').primaryEndpoints, 'queue'), '')]"
+              "value": "[coalesce(tryGet(reference('storageAccount').primaryEndpoints, 'queue'), '')]"
             },
             "tableEndpoint": {
               "type": "string",
               "metadata": {
                 "description": "The table endpoint (empty when not available)"
               },
-              "value": "[coalesce(tryGet(reference(resourceId('Microsoft.Storage/storageAccounts', parameters('name')), '2024-01-01').primaryEndpoints, 'table'), '')]"
+              "value": "[coalesce(tryGet(reference('storageAccount').primaryEndpoints, 'table'), '')]"
             },
             "fileEndpoint": {
               "type": "string",
               "metadata": {
                 "description": "The file endpoint (empty when not available)"
               },
-              "value": "[coalesce(tryGet(reference(resourceId('Microsoft.Storage/storageAccounts', parameters('name')), '2024-01-01').primaryEndpoints, 'file'), '')]"
+              "value": "[coalesce(tryGet(reference('storageAccount').primaryEndpoints, 'file'), '')]"
             },
             "dfsEndpoint": {
               "type": "string",
               "metadata": {
                 "description": "The dfs endpoint (empty when not available)"
               },
-              "value": "[coalesce(tryGet(reference(resourceId('Microsoft.Storage/storageAccounts', parameters('name')), '2024-01-01').primaryEndpoints, 'dfs'), '')]"
+              "value": "[coalesce(tryGet(reference('storageAccount').primaryEndpoints, 'dfs'), '')]"
             },
             "blobContainerNames": {
               "type": "array",
@@ -888,7 +1150,7 @@
       "condition": "[parameters('enableObservability')]",
       "type": "Microsoft.Resources/deployments",
       "apiVersion": "2025-04-01",
-      "name": "[take(format('{0}-law-deployment', parameters('name')), 64)]",
+      "name": "[_1.deploymentName(parameters('name'), 'law')]",
       "resourceGroup": "[variables('resourceGroupName')]",
       "properties": {
         "expressionEvaluationOptions": {
@@ -988,7 +1250,7 @@
       "condition": "[parameters('enableObservability')]",
       "type": "Microsoft.Resources/deployments",
       "apiVersion": "2025-04-01",
-      "name": "[take(format('{0}-diag-deployment', parameters('name')), 64)]",
+      "name": "[_1.deploymentName(parameters('name'), 'diag')]",
       "resourceGroup": "[variables('resourceGroupName')]",
       "properties": {
         "expressionEvaluationOptions": {
@@ -1182,14 +1444,10 @@
         "storageAccount"
       ]
     },
-    "uamiRoleAssignments": {
-      "copy": {
-        "name": "uamiRoleAssignments",
-        "count": "[length(variables('uamiRolePairs'))]"
-      },
+    "roleAssignments": {
       "type": "Microsoft.Resources/deployments",
       "apiVersion": "2025-04-01",
-      "name": "[take(format('{0}-uami-role-{1}-deployment', parameters('name'), copyIndex()), 64)]",
+      "name": "[_1.deploymentName(parameters('name'), 'roles')]",
       "resourceGroup": "[variables('resourceGroupName')]",
       "properties": {
         "expressionEvaluationOptions": {
@@ -1203,252 +1461,525 @@
           "targetName": {
             "value": "[variables('storageAccountName')]"
           },
-          "principalId": {
-            "value": "[reference(format('uamis[{0}]', variables('uamiRolePairs')[copyIndex()].uamiIndex)).principalId]"
+          "userAssignedIdentities": {
+            "value": "[parameters('existingUserAssignedIdentities')]"
           },
-          "principalType": {
-            "value": "ServicePrincipal"
+          "servicePrincipalObjectIds": {
+            "value": "[parameters('existingServicePrincipalObjectIds')]"
           },
-          "roleDefinitionId": {
-            "value": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('uamiRolePairs')[copyIndex()].roleDefinitionGuid)]"
+          "userObjectIds": {
+            "value": "[parameters('existingUserObjectIds')]"
+          },
+          "roleDefinitionIds": {
+            "value": "[parameters('roleDefinitionIds')]"
           }
         },
         "template": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "languageVersion": "2.0",
           "contentVersion": "1.0.0.0",
           "metadata": {
             "_generator": {
               "name": "bicep",
               "version": "0.43.8.12551",
-              "templateHash": "7584345935908390266"
+              "templateHash": "14436034365044332548"
             }
           },
-          "parameters": {
-            "targetKind": {
+          "definitions": {
+            "uamiReference": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "The name of the existing User Assigned Managed Identity."
+                  }
+                },
+                "resourceGroup": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "The resource group name where the existing UAMI lives."
+                  }
+                }
+              },
+              "metadata": {
+                "__bicep_export!": true,
+                "description": "Reference to an existing User Assigned Managed Identity (UAMI)."
+              }
+            },
+            "uamiRolePair": {
+              "type": "object",
+              "properties": {
+                "uamiIndex": {
+                  "type": "int",
+                  "metadata": {
+                    "description": "Index of the UAMI in `userAssignedIdentities` whose principalId receives the role."
+                  }
+                },
+                "roleDefinitionGuid": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "Role definition GUID to grant at the target resource scope."
+                  }
+                }
+              }
+            },
+            "principalRolePair": {
+              "type": "object",
+              "properties": {
+                "principalId": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "The Microsoft Entra principal (object) ID that receives the role."
+                  }
+                },
+                "principalType": {
+                  "type": "string",
+                  "allowedValues": [
+                    "ServicePrincipal",
+                    "User"
+                  ],
+                  "metadata": {
+                    "description": "The principal type for the role assignment."
+                  }
+                },
+                "roleDefinitionGuid": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "Role definition GUID to grant at the target resource scope."
+                  }
+                }
+              }
+            },
+            "roleTargetKind": {
               "type": "string",
               "allowedValues": [
                 "CognitiveServicesAccount",
                 "StorageAccount"
               ],
               "metadata": {
-                "description": "Kind of the resource that the role is scoped to."
+                "description": "Kinds of resources that a role assignment can be scoped to.",
+                "__bicep_imported_from!": {
+                  "sourceTemplate": "../role_assignment/main.bicep"
+                }
               }
-            },
-            "targetName": {
-              "type": "string",
-              "metadata": {
-                "description": "Name of the target resource (Cognitive Services account or Storage account)."
-              }
-            },
-            "principalId": {
-              "type": "string",
-              "metadata": {
-                "description": "Principal (object) ID that receives the role assignment."
-              }
-            },
-            "roleDefinitionId": {
-              "type": "string",
-              "metadata": {
-                "description": "Fully qualified role definition resource ID."
-              }
-            },
-            "principalType": {
-              "type": "string",
-              "defaultValue": "ServicePrincipal",
-              "allowedValues": [
-                "Device",
-                "ForeignGroup",
-                "Group",
-                "ServicePrincipal",
-                "User"
-              ],
-              "metadata": {
-                "description": "Principal type for the role assignment."
-              }
-            }
-          },
-          "variables": {
-            "isStorage": "[equals(parameters('targetKind'), 'StorageAccount')]",
-            "roleAssignmentName": "[guid(parameters('targetKind'), parameters('targetName'), parameters('principalId'), parameters('roleDefinitionId'))]"
-          },
-          "resources": [
-            {
-              "condition": "[not(variables('isStorage'))]",
-              "type": "Microsoft.Authorization/roleAssignments",
-              "apiVersion": "2022-04-01",
-              "scope": "[resourceId('Microsoft.CognitiveServices/accounts', parameters('targetName'))]",
-              "name": "[variables('roleAssignmentName')]",
-              "properties": {
-                "principalId": "[parameters('principalId')]",
-                "roleDefinitionId": "[parameters('roleDefinitionId')]",
-                "principalType": "[parameters('principalType')]"
-              }
-            },
-            {
-              "condition": "[variables('isStorage')]",
-              "type": "Microsoft.Authorization/roleAssignments",
-              "apiVersion": "2022-04-01",
-              "scope": "[resourceId('Microsoft.Storage/storageAccounts', parameters('targetName'))]",
-              "name": "[variables('roleAssignmentName')]",
-              "properties": {
-                "principalId": "[parameters('principalId')]",
-                "roleDefinitionId": "[parameters('roleDefinitionId')]",
-                "principalType": "[parameters('principalType')]"
-              }
-            }
-          ],
-          "outputs": {
-            "id": {
-              "type": "string",
-              "metadata": {
-                "description": "The resource ID of the role assignment."
-              },
-              "value": "[if(variables('isStorage'), extensionResourceId(resourceId('Microsoft.Storage/storageAccounts', parameters('targetName')), 'Microsoft.Authorization/roleAssignments', variables('roleAssignmentName')), extensionResourceId(resourceId('Microsoft.CognitiveServices/accounts', parameters('targetName')), 'Microsoft.Authorization/roleAssignments', variables('roleAssignmentName')))]"
-            },
-            "name": {
-              "type": "string",
-              "metadata": {
-                "description": "The name (GUID) of the role assignment."
-              },
-              "value": "[variables('roleAssignmentName')]"
-            }
-          }
-        }
-      },
-      "dependsOn": [
-        "storageAccount",
-        "[format('uamis[{0}]', variables('uamiRolePairs')[copyIndex()].uamiIndex)]"
-      ]
-    },
-    "principalRoleAssignments": {
-      "copy": {
-        "name": "principalRoleAssignments",
-        "count": "[length(variables('principalRolePairs'))]"
-      },
-      "type": "Microsoft.Resources/deployments",
-      "apiVersion": "2025-04-01",
-      "name": "[take(format('{0}-principal-role-{1}-deployment', parameters('name'), copyIndex()), 64)]",
-      "resourceGroup": "[variables('resourceGroupName')]",
-      "properties": {
-        "expressionEvaluationOptions": {
-          "scope": "inner"
-        },
-        "mode": "Incremental",
-        "parameters": {
-          "targetKind": {
-            "value": "StorageAccount"
-          },
-          "targetName": {
-            "value": "[variables('storageAccountName')]"
-          },
-          "principalId": {
-            "value": "[variables('principalRolePairs')[copyIndex()].principalId]"
-          },
-          "principalType": {
-            "value": "[variables('principalRolePairs')[copyIndex()].principalType]"
-          },
-          "roleDefinitionId": {
-            "value": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('principalRolePairs')[copyIndex()].roleDefinitionGuid)]"
-          }
-        },
-        "template": {
-          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
-          "contentVersion": "1.0.0.0",
-          "metadata": {
-            "_generator": {
-              "name": "bicep",
-              "version": "0.43.8.12551",
-              "templateHash": "7584345935908390266"
             }
           },
           "parameters": {
             "targetKind": {
-              "type": "string",
-              "allowedValues": [
-                "CognitiveServicesAccount",
-                "StorageAccount"
-              ],
+              "$ref": "#/definitions/roleTargetKind",
               "metadata": {
-                "description": "Kind of the resource that the role is scoped to."
+                "description": "Kind of the resource that the roles are scoped to."
               }
             },
             "targetName": {
               "type": "string",
               "metadata": {
-                "description": "Name of the target resource (Cognitive Services account or Storage account)."
+                "description": "Name of the target resource."
               }
             },
-            "principalId": {
-              "type": "string",
+            "userAssignedIdentities": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/uamiReference"
+              },
+              "defaultValue": [],
               "metadata": {
-                "description": "Principal (object) ID that receives the role assignment."
+                "description": "Existing User Assigned Managed Identities that receive every role."
               }
             },
-            "roleDefinitionId": {
-              "type": "string",
+            "servicePrincipalObjectIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "defaultValue": [],
               "metadata": {
-                "description": "Fully qualified role definition resource ID."
+                "description": "Object (principal) IDs of existing Microsoft Entra service principals that receive every role."
               }
             },
-            "principalType": {
-              "type": "string",
-              "defaultValue": "ServicePrincipal",
-              "allowedValues": [
-                "Device",
-                "ForeignGroup",
-                "Group",
-                "ServicePrincipal",
-                "User"
-              ],
+            "userObjectIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "defaultValue": [],
               "metadata": {
-                "description": "Principal type for the role assignment."
+                "description": "Object IDs of existing Microsoft Entra users that receive every role."
+              }
+            },
+            "roleDefinitionIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "metadata": {
+                "description": "Role definition GUIDs granted to every identity."
               }
             }
           },
           "variables": {
-            "isStorage": "[equals(parameters('targetKind'), 'StorageAccount')]",
-            "roleAssignmentName": "[guid(parameters('targetKind'), parameters('targetName'), parameters('principalId'), parameters('roleDefinitionId'))]"
+            "uamiRolePairs": "[flatten(map(range(0, length(parameters('userAssignedIdentities'))), lambda('uamiIndex', map(parameters('roleDefinitionIds'), lambda('role', createObject('uamiIndex', lambdaVariables('uamiIndex'), 'roleDefinitionGuid', lambdaVariables('role')))))))]",
+            "principals": "[concat(map(parameters('servicePrincipalObjectIds'), lambda('id', createObject('id', lambdaVariables('id'), 'type', 'ServicePrincipal'))), map(parameters('userObjectIds'), lambda('id', createObject('id', lambdaVariables('id'), 'type', 'User'))))]",
+            "principalRolePairs": "[flatten(map(variables('principals'), lambda('principal', map(parameters('roleDefinitionIds'), lambda('role', createObject('principalId', lambdaVariables('principal').id, 'principalType', lambdaVariables('principal').type, 'roleDefinitionGuid', lambdaVariables('role')))))))]",
+            "deploymentSuffix": "[uniqueString(parameters('targetKind'), parameters('targetName'))]"
           },
-          "resources": [
-            {
-              "condition": "[not(variables('isStorage'))]",
-              "type": "Microsoft.Authorization/roleAssignments",
-              "apiVersion": "2022-04-01",
-              "scope": "[resourceId('Microsoft.CognitiveServices/accounts', parameters('targetName'))]",
-              "name": "[variables('roleAssignmentName')]",
-              "properties": {
-                "principalId": "[parameters('principalId')]",
-                "roleDefinitionId": "[parameters('roleDefinitionId')]",
-                "principalType": "[parameters('principalType')]"
-              }
+          "resources": {
+            "uamis": {
+              "copy": {
+                "name": "uamis",
+                "count": "[length(parameters('userAssignedIdentities'))]"
+              },
+              "existing": true,
+              "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+              "apiVersion": "2024-11-30",
+              "resourceGroup": "[parameters('userAssignedIdentities')[copyIndex()].resourceGroup]",
+              "name": "[parameters('userAssignedIdentities')[copyIndex()].name]"
             },
-            {
-              "condition": "[variables('isStorage')]",
-              "type": "Microsoft.Authorization/roleAssignments",
-              "apiVersion": "2022-04-01",
-              "scope": "[resourceId('Microsoft.Storage/storageAccounts', parameters('targetName'))]",
-              "name": "[variables('roleAssignmentName')]",
+            "uamiRoleAssignments": {
+              "copy": {
+                "name": "uamiRoleAssignments",
+                "count": "[length(variables('uamiRolePairs'))]"
+              },
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2025-04-01",
+              "name": "[format('uami-role-{0}-{1}', copyIndex(), variables('deploymentSuffix'))]",
               "properties": {
-                "principalId": "[parameters('principalId')]",
-                "roleDefinitionId": "[parameters('roleDefinitionId')]",
-                "principalType": "[parameters('principalType')]"
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
+                },
+                "mode": "Incremental",
+                "parameters": {
+                  "targetKind": {
+                    "value": "[parameters('targetKind')]"
+                  },
+                  "targetName": {
+                    "value": "[parameters('targetName')]"
+                  },
+                  "principalId": {
+                    "value": "[reference(format('uamis[{0}]', variables('uamiRolePairs')[copyIndex()].uamiIndex)).principalId]"
+                  },
+                  "principalType": {
+                    "value": "ServicePrincipal"
+                  },
+                  "roleDefinitionId": {
+                    "value": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('uamiRolePairs')[copyIndex()].roleDefinitionGuid)]"
+                  }
+                },
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                  "languageVersion": "2.0",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "_generator": {
+                      "name": "bicep",
+                      "version": "0.43.8.12551",
+                      "templateHash": "3342568736074555711"
+                    }
+                  },
+                  "definitions": {
+                    "roleTargetKind": {
+                      "type": "string",
+                      "allowedValues": [
+                        "CognitiveServicesAccount",
+                        "StorageAccount"
+                      ],
+                      "metadata": {
+                        "__bicep_export!": true,
+                        "description": "Kinds of resources that a role assignment can be scoped to."
+                      }
+                    }
+                  },
+                  "parameters": {
+                    "targetKind": {
+                      "$ref": "#/definitions/roleTargetKind",
+                      "metadata": {
+                        "description": "Kind of the resource that the role is scoped to."
+                      }
+                    },
+                    "targetName": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Name of the target resource (Cognitive Services account or Storage account)."
+                      }
+                    },
+                    "principalId": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Principal (object) ID that receives the role assignment."
+                      }
+                    },
+                    "roleDefinitionId": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Fully qualified role definition resource ID."
+                      }
+                    },
+                    "principalType": {
+                      "type": "string",
+                      "defaultValue": "ServicePrincipal",
+                      "allowedValues": [
+                        "Device",
+                        "ForeignGroup",
+                        "Group",
+                        "ServicePrincipal",
+                        "User"
+                      ],
+                      "metadata": {
+                        "description": "Principal type for the role assignment."
+                      }
+                    }
+                  },
+                  "variables": {
+                    "isStorage": "[equals(parameters('targetKind'), 'StorageAccount')]",
+                    "roleAssignmentName": "[guid(parameters('targetKind'), parameters('targetName'), parameters('principalId'), parameters('roleDefinitionId'))]"
+                  },
+                  "resources": {
+                    "cognitiveAccount": {
+                      "condition": "[not(variables('isStorage'))]",
+                      "existing": true,
+                      "type": "Microsoft.CognitiveServices/accounts",
+                      "apiVersion": "2025-06-01",
+                      "name": "[parameters('targetName')]"
+                    },
+                    "storageAccount": {
+                      "condition": "[variables('isStorage')]",
+                      "existing": true,
+                      "type": "Microsoft.Storage/storageAccounts",
+                      "apiVersion": "2024-01-01",
+                      "name": "[parameters('targetName')]"
+                    },
+                    "roleAssignmentAccount": {
+                      "condition": "[not(variables('isStorage'))]",
+                      "type": "Microsoft.Authorization/roleAssignments",
+                      "apiVersion": "2022-04-01",
+                      "scope": "[resourceId('Microsoft.CognitiveServices/accounts', parameters('targetName'))]",
+                      "name": "[variables('roleAssignmentName')]",
+                      "properties": {
+                        "principalId": "[parameters('principalId')]",
+                        "roleDefinitionId": "[parameters('roleDefinitionId')]",
+                        "principalType": "[parameters('principalType')]"
+                      }
+                    },
+                    "roleAssignmentStorage": {
+                      "condition": "[variables('isStorage')]",
+                      "type": "Microsoft.Authorization/roleAssignments",
+                      "apiVersion": "2022-04-01",
+                      "scope": "[resourceId('Microsoft.Storage/storageAccounts', parameters('targetName'))]",
+                      "name": "[variables('roleAssignmentName')]",
+                      "properties": {
+                        "principalId": "[parameters('principalId')]",
+                        "roleDefinitionId": "[parameters('roleDefinitionId')]",
+                        "principalType": "[parameters('principalType')]"
+                      }
+                    }
+                  },
+                  "outputs": {
+                    "id": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "The resource ID of the role assignment."
+                      },
+                      "value": "[if(variables('isStorage'), extensionResourceId(resourceId('Microsoft.Storage/storageAccounts', parameters('targetName')), 'Microsoft.Authorization/roleAssignments', variables('roleAssignmentName')), extensionResourceId(resourceId('Microsoft.CognitiveServices/accounts', parameters('targetName')), 'Microsoft.Authorization/roleAssignments', variables('roleAssignmentName')))]"
+                    },
+                    "name": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "The name (GUID) of the role assignment."
+                      },
+                      "value": "[variables('roleAssignmentName')]"
+                    }
+                  }
+                }
+              },
+              "dependsOn": [
+                "[format('uamis[{0}]', variables('uamiRolePairs')[copyIndex()].uamiIndex)]"
+              ]
+            },
+            "principalRoleAssignments": {
+              "copy": {
+                "name": "principalRoleAssignments",
+                "count": "[length(variables('principalRolePairs'))]"
+              },
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2025-04-01",
+              "name": "[format('principal-role-{0}-{1}', copyIndex(), variables('deploymentSuffix'))]",
+              "properties": {
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
+                },
+                "mode": "Incremental",
+                "parameters": {
+                  "targetKind": {
+                    "value": "[parameters('targetKind')]"
+                  },
+                  "targetName": {
+                    "value": "[parameters('targetName')]"
+                  },
+                  "principalId": {
+                    "value": "[variables('principalRolePairs')[copyIndex()].principalId]"
+                  },
+                  "principalType": {
+                    "value": "[variables('principalRolePairs')[copyIndex()].principalType]"
+                  },
+                  "roleDefinitionId": {
+                    "value": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('principalRolePairs')[copyIndex()].roleDefinitionGuid)]"
+                  }
+                },
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                  "languageVersion": "2.0",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "_generator": {
+                      "name": "bicep",
+                      "version": "0.43.8.12551",
+                      "templateHash": "3342568736074555711"
+                    }
+                  },
+                  "definitions": {
+                    "roleTargetKind": {
+                      "type": "string",
+                      "allowedValues": [
+                        "CognitiveServicesAccount",
+                        "StorageAccount"
+                      ],
+                      "metadata": {
+                        "__bicep_export!": true,
+                        "description": "Kinds of resources that a role assignment can be scoped to."
+                      }
+                    }
+                  },
+                  "parameters": {
+                    "targetKind": {
+                      "$ref": "#/definitions/roleTargetKind",
+                      "metadata": {
+                        "description": "Kind of the resource that the role is scoped to."
+                      }
+                    },
+                    "targetName": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Name of the target resource (Cognitive Services account or Storage account)."
+                      }
+                    },
+                    "principalId": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Principal (object) ID that receives the role assignment."
+                      }
+                    },
+                    "roleDefinitionId": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Fully qualified role definition resource ID."
+                      }
+                    },
+                    "principalType": {
+                      "type": "string",
+                      "defaultValue": "ServicePrincipal",
+                      "allowedValues": [
+                        "Device",
+                        "ForeignGroup",
+                        "Group",
+                        "ServicePrincipal",
+                        "User"
+                      ],
+                      "metadata": {
+                        "description": "Principal type for the role assignment."
+                      }
+                    }
+                  },
+                  "variables": {
+                    "isStorage": "[equals(parameters('targetKind'), 'StorageAccount')]",
+                    "roleAssignmentName": "[guid(parameters('targetKind'), parameters('targetName'), parameters('principalId'), parameters('roleDefinitionId'))]"
+                  },
+                  "resources": {
+                    "cognitiveAccount": {
+                      "condition": "[not(variables('isStorage'))]",
+                      "existing": true,
+                      "type": "Microsoft.CognitiveServices/accounts",
+                      "apiVersion": "2025-06-01",
+                      "name": "[parameters('targetName')]"
+                    },
+                    "storageAccount": {
+                      "condition": "[variables('isStorage')]",
+                      "existing": true,
+                      "type": "Microsoft.Storage/storageAccounts",
+                      "apiVersion": "2024-01-01",
+                      "name": "[parameters('targetName')]"
+                    },
+                    "roleAssignmentAccount": {
+                      "condition": "[not(variables('isStorage'))]",
+                      "type": "Microsoft.Authorization/roleAssignments",
+                      "apiVersion": "2022-04-01",
+                      "scope": "[resourceId('Microsoft.CognitiveServices/accounts', parameters('targetName'))]",
+                      "name": "[variables('roleAssignmentName')]",
+                      "properties": {
+                        "principalId": "[parameters('principalId')]",
+                        "roleDefinitionId": "[parameters('roleDefinitionId')]",
+                        "principalType": "[parameters('principalType')]"
+                      }
+                    },
+                    "roleAssignmentStorage": {
+                      "condition": "[variables('isStorage')]",
+                      "type": "Microsoft.Authorization/roleAssignments",
+                      "apiVersion": "2022-04-01",
+                      "scope": "[resourceId('Microsoft.Storage/storageAccounts', parameters('targetName'))]",
+                      "name": "[variables('roleAssignmentName')]",
+                      "properties": {
+                        "principalId": "[parameters('principalId')]",
+                        "roleDefinitionId": "[parameters('roleDefinitionId')]",
+                        "principalType": "[parameters('principalType')]"
+                      }
+                    }
+                  },
+                  "outputs": {
+                    "id": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "The resource ID of the role assignment."
+                      },
+                      "value": "[if(variables('isStorage'), extensionResourceId(resourceId('Microsoft.Storage/storageAccounts', parameters('targetName')), 'Microsoft.Authorization/roleAssignments', variables('roleAssignmentName')), extensionResourceId(resourceId('Microsoft.CognitiveServices/accounts', parameters('targetName')), 'Microsoft.Authorization/roleAssignments', variables('roleAssignmentName')))]"
+                    },
+                    "name": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "The name (GUID) of the role assignment."
+                      },
+                      "value": "[variables('roleAssignmentName')]"
+                    }
+                  }
+                }
               }
             }
-          ],
+          },
           "outputs": {
-            "id": {
-              "type": "string",
-              "metadata": {
-                "description": "The resource ID of the role assignment."
+            "uamiRoleAssignmentIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
               },
-              "value": "[if(variables('isStorage'), extensionResourceId(resourceId('Microsoft.Storage/storageAccounts', parameters('targetName')), 'Microsoft.Authorization/roleAssignments', variables('roleAssignmentName')), extensionResourceId(resourceId('Microsoft.CognitiveServices/accounts', parameters('targetName')), 'Microsoft.Authorization/roleAssignments', variables('roleAssignmentName')))]"
+              "metadata": {
+                "description": "Resource IDs of role assignments granted to User Assigned Managed Identities, one per (identity, role) pair."
+              },
+              "copy": {
+                "count": "[length(variables('uamiRolePairs'))]",
+                "input": "[reference(format('uamiRoleAssignments[{0}]', copyIndex())).outputs.id.value]"
+              }
             },
-            "name": {
-              "type": "string",
-              "metadata": {
-                "description": "The name (GUID) of the role assignment."
+            "principalRoleAssignmentIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
               },
-              "value": "[variables('roleAssignmentName')]"
+              "metadata": {
+                "description": "Resource IDs of role assignments granted to service principals and users, one per (principal, role) pair."
+              },
+              "copy": {
+                "count": "[length(variables('principalRolePairs'))]",
+                "input": "[reference(format('principalRoleAssignments[{0}]', copyIndex())).outputs.id.value]"
+              }
             }
           }
         }
@@ -1525,7 +2056,7 @@
     "dfsEndpoint": {
       "type": "string",
       "metadata": {
-        "description": "The dfs endpoint of the created Storage Account"
+        "description": "The dfs endpoint of the created Storage Account (meaningful when `enableHierarchicalNamespace` is true)"
       },
       "value": "[reference('storageAccount').outputs.dfsEndpoint.value]"
     },
@@ -1570,12 +2101,9 @@
         "type": "string"
       },
       "metadata": {
-        "description": "Resource IDs of role assignments granted to every existing User Assigned Managed Identity (empty when no UAMI is attached)."
+        "description": "Resource IDs of role assignments granted to existing UAMIs, one per (UAMI, role) pair (empty when no UAMI is attached)"
       },
-      "copy": {
-        "count": "[length(variables('uamiRolePairs'))]",
-        "input": "[reference(format('uamiRoleAssignments[{0}]', copyIndex())).outputs.id.value]"
-      }
+      "value": "[reference('roleAssignments').outputs.uamiRoleAssignmentIds.value]"
     },
     "principalRoleAssignmentIds": {
       "type": "array",
@@ -1583,12 +2111,9 @@
         "type": "string"
       },
       "metadata": {
-        "description": "Resource IDs of role assignments granted to every existing service principal and user (empty when none are attached)."
+        "description": "Resource IDs of role assignments granted to existing service principals and users, one per (principal, role) pair (empty when none are attached)"
       },
-      "copy": {
-        "count": "[length(variables('principalRolePairs'))]",
-        "input": "[reference(format('principalRoleAssignments[{0}]', copyIndex())).outputs.id.value]"
-      }
+      "value": "[reference('roleAssignments').outputs.principalRoleAssignmentIds.value]"
     }
   }
 }

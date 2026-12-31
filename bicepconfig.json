@@ -1,0 +1,37 @@
+{
+  "analyzers": {
+    "core": {
+      "enabled": true,
+      "rules": {
+        "adminusername-should-not-be-literal": { "level": "error" },
+        "artifacts-parameters": { "level": "error" },
+        "explicit-values-for-loc-params": { "level": "error" },
+        "no-hardcoded-env-urls": { "level": "error" },
+        "no-hardcoded-location": { "level": "error" },
+        "no-unnecessary-dependson": { "level": "error" },
+        "no-unused-existing-resources": { "level": "error" },
+        "no-unused-imports": { "level": "error" },
+        "no-unused-params": { "level": "error" },
+        "no-unused-vars": { "level": "error" },
+        "outputs-should-not-contain-secrets": { "level": "error" },
+        "prefer-interpolation": { "level": "error" },
+        "secure-params-in-nested-deploy": { "level": "error" },
+        "secure-parameter-default": { "level": "error" },
+        "secure-secrets-in-params": { "level": "error" },
+        "simplify-interpolation": { "level": "error" },
+        "use-parent-property": { "level": "error" },
+        "use-resource-id-functions": { "level": "error" },
+        "use-resource-symbol-reference": { "level": "error" },
+        "use-safe-access": { "level": "error" },
+        "use-secure-value-for-secure-inputs": { "level": "error" }
+      }
+    }
+  },
+  "formatting": {
+    "indentKind": "Space",
+    "indentSize": 2,
+    "newlineKind": "LF",
+    "insertFinalNewline": true,
+    "width": 120
+  }
+}

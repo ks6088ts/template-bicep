@@ -14,16 +14,20 @@ This scenario serves as a starting point for understanding Bicep template struct
 
 ## Parameters
 
-| Parameter  | Type   | Description                      |
-| ---------- | ------ | -------------------------------- |
-| `name`     | string | The name of the scenario         |
-| `location` | string | The location for the deployment  |
+<!-- BEGIN GENERATED: parameters -->
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | _(required)_ | The name of the scenario, used to derive the generated name. |
+| `location` | `string` | _(required)_ | The location, used as a seed of the generated name. |
+<!-- END GENERATED: parameters -->
 
 ## Outputs
 
-| Output       | Type   | Description                                             |
-| ------------ | ------ | ------------------------------------------------------- |
-| `randomName` | string | A unique name generated from subscription and location  |
+<!-- BEGIN GENERATED: outputs -->
+| Output | Type | Description |
+| --- | --- | --- |
+| `randomName` | `string` | A deterministic unique name generated from the subscription, location, and scenario name. |
+<!-- END GENERATED: outputs -->
 
 ## Usage
 
@@ -46,6 +50,18 @@ az deployment sub create \
 ```
 
 ## Architecture
+
+<!-- BEGIN GENERATED: architecture -->
+```text
+infra/
+└── scenarios/
+    └── hello_world/
+        ├── main.bicep
+        ├── main.bicepparam
+        ├── main.json
+        └── README.md
+```
+<!-- END GENERATED: architecture -->
 
 This scenario targets the subscription scope (`targetScope = 'subscription'`) and uses the `uniqueString` function to generate a deterministic hash based on:
 

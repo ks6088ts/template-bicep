@@ -1,5 +1,17 @@
 targetScope = 'subscription'
 
+import * as naming from '../../modules/naming/main.bicep'
+
+// ------------------
+//    TYPES
+// ------------------
+
+@description('A single User Assigned Managed Identity (UAMI) to create in the shared resource group.')
+type userAssignedIdentitySpec = {
+  @description('The full name of the User Assigned Managed Identity (must satisfy the underlying module name constraints: 3-128 chars).')
+  name: string
+}
+
 // ------------------
 //    PARAMETERS
 // ------------------
@@ -18,12 +30,6 @@ param tags object = {
   managedBy: 'bicep'
 }
 
-@description('A single User Assigned Managed Identity (UAMI) to create in the shared resource group.')
-type userAssignedIdentitySpec = {
-  @description('The full name of the User Assigned Managed Identity (must satisfy the underlying module name constraints: 3-128 chars).')
-  name: string
-}
-
 @description('Array of User Assigned Managed Identities to create in the shared resource group `rg-templatebicep-{name}`. Names must be unique within the array.')
 param userAssignedIdentities userAssignedIdentitySpec[]
 
@@ -31,14 +37,14 @@ param userAssignedIdentities userAssignedIdentitySpec[]
 //    VARIABLES
 // ------------------
 
-var resourceGroupName = 'rg-templatebicep-${name}'
+var resourceGroupName = naming.resourceGroupName(name)
 
 // ------------------
 //    RESOURCES
 // ------------------
 
 module resourceGroup '../../modules/resource_group/main.bicep' = {
-  name: take('${name}-rg-deployment', 64)
+  name: naming.deploymentName(name, 'rg')
   params: {
     name: resourceGroupName
     location: location
@@ -48,7 +54,7 @@ module resourceGroup '../../modules/resource_group/main.bicep' = {
 
 module uami '../../modules/user_assigned_managed_identity/main.bicep' = [
   for (identity, i) in userAssignedIdentities: {
-    name: take('${name}-uami-${i}-deployment', 64)
+    name: naming.deploymentName(name, 'uami-${i}')
     scope: az.resourceGroup(resourceGroupName)
     params: {
       name: identity.name
@@ -72,7 +78,7 @@ output resourceGroupName string = resourceGroup.outputs.name
 @description('The location of the created resource group')
 output resourceGroupLocation string = resourceGroup.outputs.location
 
-@description('Array of created User Assigned Managed Identities (same order as the `userAssignedIdentities` input parameter).')
+@description('Array of created User Assigned Managed Identities (same order as the `userAssignedIdentities` input parameter), each with `id`, `name`, `principalId`, `clientId`, and `tenantId`.')
 output userAssignedIdentities array = [
   for (identity, i) in userAssignedIdentities: {
     id: uami[i].outputs.id

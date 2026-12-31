@@ -1,13 +1,105 @@
 {
   "$schema": "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentTemplate.json#",
+  "languageVersion": "2.0",
   "contentVersion": "1.0.0.0",
   "metadata": {
     "_generator": {
       "name": "bicep",
       "version": "0.43.8.12551",
-      "templateHash": "10288389331963293246"
+      "templateHash": "9567057902130397770"
     }
   },
+  "functions": [
+    {
+      "namespace": "_1",
+      "members": {
+        "alphanumericName": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "value"
+            },
+            {
+              "type": "int",
+              "name": "maxLength"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[take(toLower(replace(replace(parameters('value'), '_', ''), '-', '')), parameters('maxLength'))]"
+          },
+          "metadata": {
+            "description": "Lowercases a resource name, removes underscores and hyphens, and truncates it to the service limit.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../modules/naming/main.bicep"
+            }
+          }
+        },
+        "deploymentName": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "name"
+            },
+            {
+              "type": "string",
+              "name": "component"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[format('{0}-{1}-deployment', take(parameters('name'), sub(64, length(format('-{0}-deployment', parameters('component'))))), parameters('component'))]"
+          },
+          "metadata": {
+            "description": "Name of a module deployment. Only the scenario name is truncated to fit the 64-character ARM limit, so components stay unique.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../modules/naming/main.bicep"
+            }
+          }
+        },
+        "hyphenatedName": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "value"
+            },
+            {
+              "type": "int",
+              "name": "maxLength"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[take(toLower(replace(parameters('value'), '_', '-')), parameters('maxLength'))]"
+          },
+          "metadata": {
+            "description": "Lowercases a resource name, replaces underscores with hyphens, and truncates it to the service limit.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../modules/naming/main.bicep"
+            }
+          }
+        },
+        "resourceGroupName": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "name"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[format('rg-templatebicep-{0}', parameters('name'))]"
+          },
+          "metadata": {
+            "description": "Name of the resource group that a scenario creates.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../modules/naming/main.bicep"
+            }
+          }
+        }
+      }
+    }
+  ],
   "parameters": {
     "name": {
       "type": "string",
@@ -35,13 +127,13 @@
     }
   },
   "variables": {
-    "resourceGroupName": "[format('rg-templatebicep-{0}', parameters('name'))]"
+    "resourceGroupName": "[_1.resourceGroupName(parameters('name'))]"
   },
-  "resources": [
-    {
+  "resources": {
+    "resourceGroup": {
       "type": "Microsoft.Resources/deployments",
       "apiVersion": "2025-04-01",
-      "name": "[take(format('{0}-rg-deployment', parameters('name')), 64)]",
+      "name": "[_1.deploymentName(parameters('name'), 'rg')]",
       "location": "[deployment().location]",
       "properties": {
         "expressionEvaluationOptions": {
@@ -127,28 +219,28 @@
         }
       }
     }
-  ],
+  },
   "outputs": {
     "resourceGroupId": {
       "type": "string",
       "metadata": {
         "description": "The resource ID of the created resource group"
       },
-      "value": "[reference(subscriptionResourceId('Microsoft.Resources/deployments', take(format('{0}-rg-deployment', parameters('name')), 64)), '2025-04-01').outputs.id.value]"
+      "value": "[reference('resourceGroup').outputs.id.value]"
     },
     "resourceGroupName": {
       "type": "string",
       "metadata": {
         "description": "The name of the created resource group"
       },
-      "value": "[reference(subscriptionResourceId('Microsoft.Resources/deployments', take(format('{0}-rg-deployment', parameters('name')), 64)), '2025-04-01').outputs.name.value]"
+      "value": "[reference('resourceGroup').outputs.name.value]"
     },
     "resourceGroupLocation": {
       "type": "string",
       "metadata": {
         "description": "The location of the created resource group"
       },
-      "value": "[reference(subscriptionResourceId('Microsoft.Resources/deployments', take(format('{0}-rg-deployment', parameters('name')), 64)), '2025-04-01').outputs.location.value]"
+      "value": "[reference('resourceGroup').outputs.location.value]"
     }
   }
 }

@@ -1,38 +1,8 @@
 targetScope = 'subscription'
 
-// ------------------
-//    TYPES
-// ------------------
-
-@description('Reference to an existing User Assigned Managed Identity (UAMI).')
-type uamiReference = {
-  @description('The name of the existing User Assigned Managed Identity.')
-  name: string
-
-  @description('The resource group name where the existing UAMI lives.')
-  resourceGroup: string
-}
-
-@description('A (UAMI, role definition) pair for granting Foundry inference permissions to an existing UAMI at account scope.')
-type uamiRolePair = {
-  @description('Index of the UAMI in `existingUserAssignedIdentities` whose principalId receives the role.')
-  uamiIndex: int
-
-  @description('Role definition GUID to grant at Foundry account scope.')
-  roleDefinitionGuid: string
-}
-
-@description('A (principal, role definition) pair for granting Foundry inference permissions to an existing service principal or user at account scope.')
-type principalRolePair = {
-  @description('The Microsoft Entra principal (object) ID that receives the role.')
-  principalId: string
-
-  @description('The principal type for the role assignment.')
-  principalType: 'ServicePrincipal' | 'User'
-
-  @description('Role definition GUID to grant at Foundry account scope.')
-  roleDefinitionGuid: string
-}
+import * as naming from '../../modules/naming/main.bicep'
+import { modelDeploymentSpec } from '../../modules/microsoft_foundry_model_deployment/main.bicep'
+import { uamiReference } from '../../modules/role_assignments/main.bicep'
 
 // ------------------
 //    PARAMETERS
@@ -52,13 +22,13 @@ param tags object = {
   managedBy: 'bicep'
 }
 
-@description('Optional. Array of existing User Assigned Managed Identities (UAMI) to grant Azure AI Foundry inference permissions. Defaults to an empty array, in which case no UAMI is attached.')
+@description('Optional. Existing User Assigned Managed Identities (UAMI) to grant Azure AI Foundry inference permissions. Leave empty to skip.')
 param existingUserAssignedIdentities uamiReference[] = []
 
-@description('Optional. Array of object (principal) IDs of existing Microsoft Entra service principals to grant Azure AI Foundry inference permissions. Defaults to an empty array, in which case no service principal is attached.')
+@description('Optional. Object (principal) IDs of existing Microsoft Entra service principals to grant Azure AI Foundry inference permissions. Use the object ID of the Enterprise Application, not the application (client) ID. Leave empty to skip.')
 param existingServicePrincipalObjectIds string[] = []
 
-@description('Optional. Array of object IDs of existing Microsoft Entra users to grant Azure AI Foundry inference permissions. Defaults to an empty array, in which case no user is attached.')
+@description('Optional. Object IDs of existing Microsoft Entra users to grant Azure AI Foundry inference permissions. Leave empty to skip.')
 param existingUserObjectIds string[] = []
 
 @description('Disable local authentication (API keys) on the Azure AI Foundry account. Set to false to enable API key based authentication.')
@@ -68,10 +38,11 @@ param disableLocalAuth bool = true
 param enableObservability bool = false
 
 @description('The list of model deployments to create in Azure AI Foundry. Defaults target models broadly available in regions such as japaneast; override via main.bicepparam if the target region/quota differs.')
-param models array = [
+param models modelDeploymentSpec[] = [
   {
-    name: 'gpt-4o'
-    modelName: 'gpt-4o'
+    name: 'gpt-5.4-mini'
+    modelName: 'gpt-5.4-mini'
+    modelVersion: '2026-03-17'
     modelFormat: 'OpenAI'
     skuName: 'GlobalStandard'
     skuCapacity: 50
@@ -100,7 +71,7 @@ param models array = [
   }
 ]
 
-@description('Role definition GUIDs assigned to every existing UAMI, service principal, and user at Azure AI Foundry account scope.')
+@description('Role definition GUIDs assigned to every existing UAMI, service principal, and user at Azure AI Foundry account scope. Defaults to Cognitive Services OpenAI User.')
 param roleDefinitionIds string[] = [
   '5e0bd9bd-7b93-4f28-af87-19fc36ad61bd'
 ]
@@ -110,66 +81,21 @@ param roleDefinitionIds string[] = [
 // ------------------
 
 var foundryBaseName = replace(name, 'microsoft', '')
-var resourceGroupName = 'rg-templatebicep-${name}'
+var resourceGroupName = naming.resourceGroupName(name)
 var suffix = uniqueString(subscription().id, name)
-var foundryAccountName = take(toLower(replace('aif-${foundryBaseName}${suffix}', '_', '-')), 59)
+var foundryAccountName = naming.hyphenatedName('aif-${foundryBaseName}${suffix}', 59)
 var foundryProjectName = take('proj-${foundryBaseName}', 64)
-var logAnalyticsWorkspaceName = take(toLower(replace('law-${name}', '_', '-')), 63)
-var applicationInsightsName = take(toLower(replace('appi-${name}', '_', '-')), 260)
+var logAnalyticsWorkspaceName = naming.hyphenatedName('law-${name}', 63)
+var applicationInsightsName = naming.hyphenatedName('appi-${name}', 260)
 var foundryDiagnosticSettingsName = take('diag-${foundryAccountName}', 64)
 var foundryAppInsightsConnectionName = take('appinsights-${foundryProjectName}', 64)
-
-// Cross-product each identity source with `roleDefinitionIds` into flat lists. `map`/`flatten`
-// naturally produce empty lists for empty inputs, so no flag variables or `if` guards are needed
-// at the loop sites. UAMI principalIds are resolved at deployment time inside the module loop
-// (Bicep requires compile-time-known values in `var` cross products and `for` counts).
-var uamiRolePairs uamiRolePair[] = flatten(map(
-  range(0, length(existingUserAssignedIdentities)),
-  uamiIndex =>
-    map(roleDefinitionIds, role => {
-      uamiIndex: uamiIndex
-      roleDefinitionGuid: role
-    })
-))
-
-var principalRolePairs principalRolePair[] = concat(
-  flatten(map(
-    existingServicePrincipalObjectIds,
-    pid =>
-      map(roleDefinitionIds, role => {
-        principalId: pid
-        principalType: 'ServicePrincipal'
-        roleDefinitionGuid: role
-      })
-  )),
-  flatten(map(
-    existingUserObjectIds,
-    pid =>
-      map(roleDefinitionIds, role => {
-        principalId: pid
-        principalType: 'User'
-        roleDefinitionGuid: role
-      })
-  ))
-)
-
-// ------------------
-//    EXISTING RESOURCES
-// ------------------
-
-resource uamis 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' existing = [
-  for uami in existingUserAssignedIdentities: {
-    scope: az.resourceGroup(uami.resourceGroup)
-    name: uami.name
-  }
-]
 
 // ------------------
 //    RESOURCES
 // ------------------
 
 module resourceGroup '../../modules/resource_group/main.bicep' = {
-  name: take('${name}-rg-deployment', 64)
+  name: naming.deploymentName(name, 'rg')
   params: {
     name: resourceGroupName
     location: location
@@ -178,7 +104,7 @@ module resourceGroup '../../modules/resource_group/main.bicep' = {
 }
 
 module foundryAccount '../../modules/microsoft_foundry/main.bicep' = {
-  name: take('${name}-foundry-account-deployment', 64)
+  name: naming.deploymentName(name, 'foundry-account')
   scope: az.resourceGroup(resourceGroupName)
   params: {
     name: foundryAccountName
@@ -190,7 +116,7 @@ module foundryAccount '../../modules/microsoft_foundry/main.bicep' = {
 }
 
 module foundryProject '../../modules/microsoft_foundry_project/main.bicep' = {
-  name: take('${name}-foundry-project-deployment', 64)
+  name: naming.deploymentName(name, 'foundry-project')
   scope: az.resourceGroup(resourceGroupName)
   params: {
     parentAccountName: foundryAccountName
@@ -203,7 +129,7 @@ module foundryProject '../../modules/microsoft_foundry_project/main.bicep' = {
 }
 
 module logAnalyticsWorkspace '../../modules/log_analytics_workspace/main.bicep' = if (enableObservability) {
-  name: take('${name}-law-deployment', 64)
+  name: naming.deploymentName(name, 'law')
   scope: az.resourceGroup(resourceGroupName)
   params: {
     name: logAnalyticsWorkspaceName
@@ -214,7 +140,7 @@ module logAnalyticsWorkspace '../../modules/log_analytics_workspace/main.bicep' 
 }
 
 module applicationInsights '../../modules/application_insights/main.bicep' = if (enableObservability) {
-  name: take('${name}-appi-deployment', 64)
+  name: naming.deploymentName(name, 'appi')
   scope: az.resourceGroup(resourceGroupName)
   params: {
     name: applicationInsightsName
@@ -225,7 +151,7 @@ module applicationInsights '../../modules/application_insights/main.bicep' = if 
 }
 
 module foundryDiagnosticSettings '../../modules/diagnostic_settings/main.bicep' = if (enableObservability) {
-  name: take('${name}-diag-deployment', 64)
+  name: naming.deploymentName(name, 'diag')
   scope: az.resourceGroup(resourceGroupName)
   params: {
     name: foundryDiagnosticSettingsName
@@ -239,7 +165,7 @@ module foundryDiagnosticSettings '../../modules/diagnostic_settings/main.bicep' 
 }
 
 module foundryAppInsightsConnection '../../modules/microsoft_foundry_connection/main.bicep' = if (enableObservability) {
-  name: take('${name}-appinsights-connection-deployment', 64)
+  name: naming.deploymentName(name, 'appinsights-connection')
   scope: az.resourceGroup(resourceGroupName)
   params: {
     parentAccountName: foundryAccountName
@@ -260,51 +186,35 @@ module foundryAppInsightsConnection '../../modules/microsoft_foundry_connection/
 @batchSize(1)
 module modelDeployments '../../modules/microsoft_foundry_model_deployment/main.bicep' = [
   for (model, i) in models: {
-    name: take('${name}-model-${i}-deployment', 64)
+    name: naming.deploymentName(name, 'model-${i}')
     scope: az.resourceGroup(resourceGroupName)
     params: {
       parentAccountName: foundryAccountName
       name: model.name
       modelName: model.modelName
-      modelVersion: string(model.?modelVersion ?? '')
-      modelFormat: string(model.?modelFormat ?? 'OpenAI')
-      skuName: string(model.?skuName ?? 'GlobalStandard')
-      skuCapacity: int(model.?skuCapacity ?? 50)
-      raiPolicyName: string(model.?raiPolicyName ?? '')
+      modelVersion: model.?modelVersion ?? ''
+      modelFormat: model.?modelFormat ?? 'OpenAI'
+      skuName: model.?skuName ?? 'GlobalStandard'
+      skuCapacity: model.?skuCapacity ?? 50
+      raiPolicyName: model.?raiPolicyName ?? ''
     }
     dependsOn: [foundryProject]
   }
 ]
 
-module uamiRoleAssignments '../../modules/role_assignment/main.bicep' = [
-  for (pair, i) in uamiRolePairs: {
-    name: take('${name}-uami-role-${i}-deployment', 64)
-    scope: az.resourceGroup(resourceGroupName)
-    params: {
-      targetKind: 'CognitiveServicesAccount'
-      targetName: foundryAccountName
-      principalId: uamis[pair.uamiIndex].properties.principalId
-      principalType: 'ServicePrincipal'
-      roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', pair.roleDefinitionGuid)
-    }
-    dependsOn: [foundryAccount]
+module roleAssignments '../../modules/role_assignments/main.bicep' = {
+  name: naming.deploymentName(name, 'roles')
+  scope: az.resourceGroup(resourceGroupName)
+  params: {
+    targetKind: 'CognitiveServicesAccount'
+    targetName: foundryAccountName
+    userAssignedIdentities: existingUserAssignedIdentities
+    servicePrincipalObjectIds: existingServicePrincipalObjectIds
+    userObjectIds: existingUserObjectIds
+    roleDefinitionIds: roleDefinitionIds
   }
-]
-
-module principalRoleAssignments '../../modules/role_assignment/main.bicep' = [
-  for (pair, i) in principalRolePairs: {
-    name: take('${name}-principal-role-${i}-deployment', 64)
-    scope: az.resourceGroup(resourceGroupName)
-    params: {
-      targetKind: 'CognitiveServicesAccount'
-      targetName: foundryAccountName
-      principalId: pair.principalId
-      principalType: pair.principalType
-      roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', pair.roleDefinitionGuid)
-    }
-    dependsOn: [foundryAccount]
-  }
-]
+  dependsOn: [foundryAccount]
+}
 
 // ------------------
 //    OUTPUTS
@@ -346,10 +256,8 @@ output applicationInsightsId string = applicationInsights.?outputs.id ?? ''
 @description('The connection string of the created Application Insights component (empty when observability is disabled)')
 output applicationInsightsConnectionString string = applicationInsights.?outputs.connectionString ?? ''
 
-@description('Resource IDs of role assignments granted to every existing User Assigned Managed Identity (empty when no UAMI is attached).')
-output uamiRoleAssignmentIds string[] = [for (pair, i) in uamiRolePairs: uamiRoleAssignments[i].outputs.id]
+@description('Resource IDs of role assignments granted to existing UAMIs, one per (UAMI, role) pair (empty when no UAMI is attached)')
+output uamiRoleAssignmentIds string[] = roleAssignments.outputs.uamiRoleAssignmentIds
 
-@description('Resource IDs of role assignments granted to every existing service principal and user (empty when none are attached).')
-output principalRoleAssignmentIds string[] = [
-  for (pair, i) in principalRolePairs: principalRoleAssignments[i].outputs.id
-]
+@description('Resource IDs of role assignments granted to existing service principals and users, one per (principal, role) pair (empty when none are attached)')
+output principalRoleAssignmentIds string[] = roleAssignments.outputs.principalRoleAssignmentIds

@@ -1,4 +1,48 @@
 // ------------------
+//    TYPES
+// ------------------
+
+@export()
+@description('A blob container to create.')
+type blobContainerSpec = {
+  @description('The container name.')
+  name: string
+
+  @description('Public access level. Defaults to None.')
+  publicAccess: ('None' | 'Blob' | 'Container')?
+}
+
+@export()
+@description('A queue to create.')
+type queueSpec = {
+  @description('The queue name.')
+  name: string
+
+  @description('Queue metadata.')
+  metadata: object?
+}
+
+@export()
+@description('A table to create.')
+type tableSpec = {
+  @description('The table name.')
+  name: string
+}
+
+@export()
+@description('A file share to create.')
+type fileShareSpec = {
+  @description('The file share name.')
+  name: string
+
+  @description('Quota in GiB. Defaults to 100.')
+  shareQuota: int?
+
+  @description('Access tier. Defaults to TransactionOptimized.')
+  accessTier: ('TransactionOptimized' | 'Hot' | 'Cool')?
+}
+
+// ------------------
 //    PARAMETERS
 // ------------------
 
@@ -67,29 +111,29 @@ param allowSharedKeyAccess bool = false
 ])
 param networkAclsDefaultAction string = 'Allow'
 
-@description('Blob containers to create. Each element: { name: string, publicAccess?: None|Blob|Container }')
-param blobContainers array = [
+@description('Blob containers to create')
+param blobContainers blobContainerSpec[] = [
   {
     name: 'default'
   }
 ]
 
-@description('Queues to create. Each element: { name: string, metadata?: object }')
-param queues array = [
+@description('Queues to create')
+param queues queueSpec[] = [
   {
     name: 'default'
   }
 ]
 
-@description('Tables to create. Each element: { name: string }')
-param tables array = [
+@description('Tables to create')
+param tables tableSpec[] = [
   {
     name: 'default'
   }
 ]
 
-@description('File shares to create. Each element: { name: string, shareQuota?: int, accessTier?: TransactionOptimized|Hot|Cool }')
-param fileShares array = [
+@description('File shares to create')
+param fileShares fileShareSpec[] = [
   {
     name: 'default'
   }
@@ -238,7 +282,7 @@ resource fileShareResources 'Microsoft.Storage/storageAccounts/fileServices/shar
     parent: fileService
     name: share.name
     properties: {
-      shareQuota: int(share.?shareQuota ?? 100)
+      shareQuota: share.?shareQuota ?? 100
       accessTier: share.?accessTier ?? 'TransactionOptimized'
     }
   }

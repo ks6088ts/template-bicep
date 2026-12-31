@@ -6,35 +6,42 @@
     "_generator": {
       "name": "bicep",
       "version": "0.43.8.12551",
-      "templateHash": "2770698558586096606"
+      "templateHash": "16930435211948613007"
     }
   },
-  "parameters": {
-    "name": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 64,
-      "metadata": {
-        "description": "The name of the scenario, used to derive resource names"
-      }
-    },
-    "location": {
-      "type": "string",
-      "metadata": {
-        "description": "The location for the resource group and PostgreSQL Flexible Server resources"
-      }
-    },
-    "tags": {
+  "definitions": {
+    "databaseSpec": {
       "type": "object",
-      "defaultValue": {
-        "scenario": "[parameters('name')]",
-        "managedBy": "bicep"
+      "properties": {
+        "name": {
+          "type": "string",
+          "metadata": {
+            "description": "The database name."
+          }
+        },
+        "charset": {
+          "type": "string",
+          "nullable": true,
+          "metadata": {
+            "description": "Character set. Defaults to UTF8."
+          }
+        },
+        "collation": {
+          "type": "string",
+          "nullable": true,
+          "metadata": {
+            "description": "Collation. Defaults to en_US.utf8."
+          }
+        }
       },
       "metadata": {
-        "description": "Tags applied to all resources"
+        "description": "A database to create.",
+        "__bicep_imported_from!": {
+          "sourceTemplate": "../../modules/postgresql_flexible_server/main.bicep"
+        }
       }
     },
-    "entraAdministrator": {
+    "entraAdministratorSpec": {
       "type": "object",
       "properties": {
         "objectId": {
@@ -67,6 +74,161 @@
           }
         }
       },
+      "metadata": {
+        "description": "Microsoft Entra ID administrator of the flexible server.",
+        "__bicep_imported_from!": {
+          "sourceTemplate": "../../modules/postgresql_flexible_server/main.bicep"
+        }
+      }
+    },
+    "firewallRuleSpec": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "metadata": {
+            "description": "The firewall rule name."
+          }
+        },
+        "startIpAddress": {
+          "type": "string",
+          "metadata": {
+            "description": "First IPv4 address of the allowed range."
+          }
+        },
+        "endIpAddress": {
+          "type": "string",
+          "metadata": {
+            "description": "Last IPv4 address of the allowed range."
+          }
+        }
+      },
+      "metadata": {
+        "description": "A firewall rule to create.",
+        "__bicep_imported_from!": {
+          "sourceTemplate": "../../modules/postgresql_flexible_server/main.bicep"
+        }
+      }
+    }
+  },
+  "functions": [
+    {
+      "namespace": "_1",
+      "members": {
+        "alphanumericName": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "value"
+            },
+            {
+              "type": "int",
+              "name": "maxLength"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[take(toLower(replace(replace(parameters('value'), '_', ''), '-', '')), parameters('maxLength'))]"
+          },
+          "metadata": {
+            "description": "Lowercases a resource name, removes underscores and hyphens, and truncates it to the service limit.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../modules/naming/main.bicep"
+            }
+          }
+        },
+        "deploymentName": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "name"
+            },
+            {
+              "type": "string",
+              "name": "component"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[format('{0}-{1}-deployment', take(parameters('name'), sub(64, length(format('-{0}-deployment', parameters('component'))))), parameters('component'))]"
+          },
+          "metadata": {
+            "description": "Name of a module deployment. Only the scenario name is truncated to fit the 64-character ARM limit, so components stay unique.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../modules/naming/main.bicep"
+            }
+          }
+        },
+        "hyphenatedName": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "value"
+            },
+            {
+              "type": "int",
+              "name": "maxLength"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[take(toLower(replace(parameters('value'), '_', '-')), parameters('maxLength'))]"
+          },
+          "metadata": {
+            "description": "Lowercases a resource name, replaces underscores with hyphens, and truncates it to the service limit.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../modules/naming/main.bicep"
+            }
+          }
+        },
+        "resourceGroupName": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "name"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[format('rg-templatebicep-{0}', parameters('name'))]"
+          },
+          "metadata": {
+            "description": "Name of the resource group that a scenario creates.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../modules/naming/main.bicep"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "parameters": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "metadata": {
+        "description": "The name of the scenario, used to derive resource names"
+      }
+    },
+    "location": {
+      "type": "string",
+      "metadata": {
+        "description": "The location for the resource group and PostgreSQL Flexible Server resources"
+      }
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": {
+        "scenario": "[parameters('name')]",
+        "managedBy": "bicep"
+      },
+      "metadata": {
+        "description": "Tags applied to all resources"
+      }
+    },
+    "entraAdministrator": {
+      "$ref": "#/definitions/entraAdministratorSpec",
       "nullable": true,
       "metadata": {
         "description": "Microsoft Entra ID administrator for the PostgreSQL Flexible Server. When omitted, the principal executing the deployment (returned by deployer()) is registered as the administrator so the scenario can be deployed without any manual edits."
@@ -114,6 +276,9 @@
     },
     "firewallRules": {
       "type": "array",
+      "items": {
+        "$ref": "#/definitions/firewallRuleSpec"
+      },
       "defaultValue": [
         {
           "name": "AllowAllAzureServices",
@@ -127,6 +292,9 @@
     },
     "databases": {
       "type": "array",
+      "items": {
+        "$ref": "#/definitions/databaseSpec"
+      },
       "defaultValue": [
         {
           "name": "appdb"
@@ -145,9 +313,9 @@
     }
   },
   "variables": {
-    "resourceGroupName": "[format('rg-templatebicep-{0}', parameters('name'))]",
-    "postgresServerName": "[take(toLower(replace(format('psql-{0}', parameters('name')), '_', '-')), 63)]",
-    "logAnalyticsWorkspaceName": "[take(toLower(replace(format('law-{0}', parameters('name')), '_', '-')), 63)]",
+    "resourceGroupName": "[_1.resourceGroupName(parameters('name'))]",
+    "postgresServerName": "[_1.hyphenatedName(format('psql-{0}', parameters('name')), 63)]",
+    "logAnalyticsWorkspaceName": "[_1.hyphenatedName(format('law-{0}', parameters('name')), 63)]",
     "postgresDiagnosticSettingsName": "[take(format('diag-{0}', variables('postgresServerName')), 256)]",
     "deployerInfo": "[deployer()]",
     "deployerUserPrincipalName": "[coalesce(tryGet(variables('deployerInfo'), 'userPrincipalName'), '')]",
@@ -157,7 +325,7 @@
     "resourceGroup": {
       "type": "Microsoft.Resources/deployments",
       "apiVersion": "2025-04-01",
-      "name": "[take(format('{0}-rg-deployment', parameters('name')), 64)]",
+      "name": "[_1.deploymentName(parameters('name'), 'rg')]",
       "location": "[deployment().location]",
       "properties": {
         "expressionEvaluationOptions": {
@@ -246,7 +414,7 @@
     "postgresServer": {
       "type": "Microsoft.Resources/deployments",
       "apiVersion": "2025-04-01",
-      "name": "[take(format('{0}-psql-deployment', parameters('name')), 64)]",
+      "name": "[_1.deploymentName(parameters('name'), 'psql')]",
       "resourceGroup": "[variables('resourceGroupName')]",
       "properties": {
         "expressionEvaluationOptions": {
@@ -296,7 +464,103 @@
             "_generator": {
               "name": "bicep",
               "version": "0.43.8.12551",
-              "templateHash": "14226052919567474075"
+              "templateHash": "4700823223426799280"
+            }
+          },
+          "definitions": {
+            "entraAdministratorSpec": {
+              "type": "object",
+              "properties": {
+                "objectId": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "The object ID (principal ID) of the Entra principal"
+                  }
+                },
+                "principalName": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "The display name or UPN of the Entra principal"
+                  }
+                },
+                "principalType": {
+                  "type": "string",
+                  "allowedValues": [
+                    "Group",
+                    "ServicePrincipal",
+                    "User"
+                  ],
+                  "metadata": {
+                    "description": "The type of the Entra principal"
+                  }
+                },
+                "tenantId": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "The tenant ID for the Entra administrator"
+                  }
+                }
+              },
+              "metadata": {
+                "__bicep_export!": true,
+                "description": "Microsoft Entra ID administrator of the flexible server."
+              }
+            },
+            "firewallRuleSpec": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "The firewall rule name."
+                  }
+                },
+                "startIpAddress": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "First IPv4 address of the allowed range."
+                  }
+                },
+                "endIpAddress": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "Last IPv4 address of the allowed range."
+                  }
+                }
+              },
+              "metadata": {
+                "__bicep_export!": true,
+                "description": "A firewall rule to create."
+              }
+            },
+            "databaseSpec": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "The database name."
+                  }
+                },
+                "charset": {
+                  "type": "string",
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Character set. Defaults to UTF8."
+                  }
+                },
+                "collation": {
+                  "type": "string",
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Collation. Defaults to en_US.utf8."
+                  }
+                }
+              },
+              "metadata": {
+                "__bicep_export!": true,
+                "description": "A database to create."
+              }
             }
           },
           "parameters": {
@@ -354,54 +618,29 @@
               }
             },
             "entraAdministrator": {
-              "type": "object",
-              "properties": {
-                "objectId": {
-                  "type": "string",
-                  "metadata": {
-                    "description": "The object ID (principal ID) of the Entra principal"
-                  }
-                },
-                "principalName": {
-                  "type": "string",
-                  "metadata": {
-                    "description": "The display name or UPN of the Entra principal"
-                  }
-                },
-                "principalType": {
-                  "type": "string",
-                  "allowedValues": [
-                    "Group",
-                    "ServicePrincipal",
-                    "User"
-                  ],
-                  "metadata": {
-                    "description": "The type of the Entra principal"
-                  }
-                },
-                "tenantId": {
-                  "type": "string",
-                  "metadata": {
-                    "description": "The tenant ID for the Entra administrator"
-                  }
-                }
-              },
+              "$ref": "#/definitions/entraAdministratorSpec",
               "metadata": {
                 "description": "Microsoft Entra ID administrator configuration"
               }
             },
             "firewallRules": {
               "type": "array",
+              "items": {
+                "$ref": "#/definitions/firewallRuleSpec"
+              },
               "defaultValue": [],
               "metadata": {
-                "description": "Firewall rules to create on the flexible server. Each element: { name, startIpAddress, endIpAddress }"
+                "description": "Firewall rules to create on the flexible server"
               }
             },
             "databases": {
               "type": "array",
+              "items": {
+                "$ref": "#/definitions/databaseSpec"
+              },
               "defaultValue": [],
               "metadata": {
-                "description": "Databases to create on the flexible server. Each element: { name, charset?, collation? }"
+                "description": "Databases to create on the flexible server"
               }
             },
             "enablePgvector": {
@@ -556,7 +795,7 @@
       "condition": "[parameters('enableObservability')]",
       "type": "Microsoft.Resources/deployments",
       "apiVersion": "2025-04-01",
-      "name": "[take(format('{0}-law-deployment', parameters('name')), 64)]",
+      "name": "[_1.deploymentName(parameters('name'), 'law')]",
       "resourceGroup": "[variables('resourceGroupName')]",
       "properties": {
         "expressionEvaluationOptions": {
@@ -656,7 +895,7 @@
       "condition": "[parameters('enableObservability')]",
       "type": "Microsoft.Resources/deployments",
       "apiVersion": "2025-04-01",
-      "name": "[take(format('{0}-psql-diag-deployment', parameters('name')), 64)]",
+      "name": "[_1.deploymentName(parameters('name'), 'psql-diag')]",
       "resourceGroup": "[variables('resourceGroupName')]",
       "properties": {
         "expressionEvaluationOptions": {
@@ -890,7 +1129,7 @@
     "postgresServerFqdn": {
       "type": "string",
       "metadata": {
-        "description": "The fully qualified domain name (FQDN) of the created PostgreSQL Flexible Server"
+        "description": "The fully qualified domain name (FQDN) of the created PostgreSQL Flexible Server; use this as the connection host"
       },
       "value": "[reference('postgresServer').outputs.fullyQualifiedDomainName.value]"
     },

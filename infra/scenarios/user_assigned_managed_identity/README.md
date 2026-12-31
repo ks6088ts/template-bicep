@@ -24,12 +24,14 @@ The scenario layer is responsible for:
 
 ## Parameters
 
-| Parameter                  | Type                          | Default                                  | Description                                                                                              |
-| -------------------------- | ----------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `name`                     | `string`                      | _required_                               | Scenario name used to derive the resource group name (`rg-templatebicep-{name}`) and the default `scenario` tag. |
-| `location`                 | `string`                      | _required_                               | Azure region where the resource group and all UAMIs are created.                                         |
-| `tags`                     | `object`                      | `{ scenario: name, managedBy: 'bicep' }` | Tags applied to all resources.                                                                           |
-| `userAssignedIdentities`   | `userAssignedIdentitySpec[]`  | _required_                               | Array of UAMIs to create. Each entry must have a `name` field (full UAMI resource name).                 |
+<!-- BEGIN GENERATED: parameters -->
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | _(required)_ | The name of the scenario, used to derive resource names. |
+| `location` | `string` | _(required)_ | The location for the resource group and User Assigned Managed Identities. |
+| `tags` | `object` | `{ scenario: name, managedBy: 'bicep' }` | Tags applied to all resources. |
+| `userAssignedIdentities` | `userAssignedIdentitySpec[]` | _(required)_ | Array of User Assigned Managed Identities to create in the shared resource group `rg-templatebicep-{name}`. Names must be unique within the array. Fields: `name`. |
+<!-- END GENERATED: parameters -->
 
 Resource names are derived as:
 
@@ -38,12 +40,14 @@ Resource names are derived as:
 
 ## Outputs
 
-| Output                        | Type     | Description                                                                      |
-| ----------------------------- | -------- | -------------------------------------------------------------------------------- |
-| `resourceGroupId`             | `string` | Resource ID of the created resource group.                                       |
-| `resourceGroupName`           | `string` | Name of the created resource group.                                              |
-| `resourceGroupLocation`       | `string` | Location of the created resource group.                                          |
-| `userAssignedIdentities`      | `array`  | Array of objects (same order as input), each with `id`, `name`, `principalId`, `clientId`, and `tenantId`. |
+<!-- BEGIN GENERATED: outputs -->
+| Output | Type | Description |
+| --- | --- | --- |
+| `resourceGroupId` | `string` | The resource ID of the created resource group. |
+| `resourceGroupName` | `string` | The name of the created resource group. |
+| `resourceGroupLocation` | `string` | The location of the created resource group. |
+| `userAssignedIdentities` | `array` | Array of created User Assigned Managed Identities (same order as the `userAssignedIdentities` input parameter), each with `id`, `name`, `principalId`, `clientId`, and `tenantId`. |
+<!-- END GENERATED: outputs -->
 
 ## Usage
 
@@ -64,19 +68,20 @@ make deploy SCENARIO=user_assigned_managed_identity
 
 ## Architecture
 
+<!-- BEGIN GENERATED: architecture -->
 ```text
 infra/
 ├── modules/
-│   ├── resource_group/
-│   │   └── main.bicep       # Reusable resource group module
-│   └── user_assigned_managed_identity/
-│       └── main.bicep       # Reusable UAMI module
+│   ├── naming/main.bicep
+│   ├── resource_group/main.bicep
+│   └── user_assigned_managed_identity/main.bicep
 └── scenarios/
     └── user_assigned_managed_identity/
-        ├── main.bicep       # Scenario entry point (this scenario)
-        ├── main.bicepparam  # Parameter file
-        ├── main.json        # Compiled ARM template
-        └── README.md        # This file
+        ├── main.bicep
+        ├── main.bicepparam
+        ├── main.json
+        └── README.md
 ```
+<!-- END GENERATED: architecture -->
 
 The scenario targets `subscription` scope and first creates the resource group, then deploys all UAMIs into it using `dependsOn` to ensure correct ordering. Each UAMI in `userAssignedIdentities` is deployed as a separate module instance via a `for` loop.

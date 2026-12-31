@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.43.8.12551",
-      "templateHash": "12615693296825351766"
+      "templateHash": "7866478877642820392"
     }
   },
   "definitions": {
@@ -25,6 +25,97 @@
       }
     }
   },
+  "functions": [
+    {
+      "namespace": "_1",
+      "members": {
+        "alphanumericName": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "value"
+            },
+            {
+              "type": "int",
+              "name": "maxLength"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[take(toLower(replace(replace(parameters('value'), '_', ''), '-', '')), parameters('maxLength'))]"
+          },
+          "metadata": {
+            "description": "Lowercases a resource name, removes underscores and hyphens, and truncates it to the service limit.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../modules/naming/main.bicep"
+            }
+          }
+        },
+        "deploymentName": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "name"
+            },
+            {
+              "type": "string",
+              "name": "component"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[format('{0}-{1}-deployment', take(parameters('name'), sub(64, length(format('-{0}-deployment', parameters('component'))))), parameters('component'))]"
+          },
+          "metadata": {
+            "description": "Name of a module deployment. Only the scenario name is truncated to fit the 64-character ARM limit, so components stay unique.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../modules/naming/main.bicep"
+            }
+          }
+        },
+        "hyphenatedName": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "value"
+            },
+            {
+              "type": "int",
+              "name": "maxLength"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[take(toLower(replace(parameters('value'), '_', '-')), parameters('maxLength'))]"
+          },
+          "metadata": {
+            "description": "Lowercases a resource name, replaces underscores with hyphens, and truncates it to the service limit.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../modules/naming/main.bicep"
+            }
+          }
+        },
+        "resourceGroupName": {
+          "parameters": [
+            {
+              "type": "string",
+              "name": "name"
+            }
+          ],
+          "output": {
+            "type": "string",
+            "value": "[format('rg-templatebicep-{0}', parameters('name'))]"
+          },
+          "metadata": {
+            "description": "Name of the resource group that a scenario creates.",
+            "__bicep_imported_from!": {
+              "sourceTemplate": "../../modules/naming/main.bicep"
+            }
+          }
+        }
+      }
+    }
+  ],
   "parameters": {
     "name": {
       "type": "string",
@@ -61,13 +152,13 @@
     }
   },
   "variables": {
-    "resourceGroupName": "[format('rg-templatebicep-{0}', parameters('name'))]"
+    "resourceGroupName": "[_1.resourceGroupName(parameters('name'))]"
   },
   "resources": {
     "resourceGroup": {
       "type": "Microsoft.Resources/deployments",
       "apiVersion": "2025-04-01",
-      "name": "[take(format('{0}-rg-deployment', parameters('name')), 64)]",
+      "name": "[_1.deploymentName(parameters('name'), 'rg')]",
       "location": "[deployment().location]",
       "properties": {
         "expressionEvaluationOptions": {
@@ -160,7 +251,7 @@
       },
       "type": "Microsoft.Resources/deployments",
       "apiVersion": "2025-04-01",
-      "name": "[take(format('{0}-uami-{1}-deployment', parameters('name'), copyIndex()), 64)]",
+      "name": "[_1.deploymentName(parameters('name'), format('uami-{0}', copyIndex()))]",
       "resourceGroup": "[variables('resourceGroupName')]",
       "properties": {
         "expressionEvaluationOptions": {
@@ -289,7 +380,7 @@
     "userAssignedIdentities": {
       "type": "array",
       "metadata": {
-        "description": "Array of created User Assigned Managed Identities (same order as the `userAssignedIdentities` input parameter)."
+        "description": "Array of created User Assigned Managed Identities (same order as the `userAssignedIdentities` input parameter), each with `id`, `name`, `principalId`, `clientId`, and `tenantId`."
       },
       "copy": {
         "count": "[length(parameters('userAssignedIdentities'))]",

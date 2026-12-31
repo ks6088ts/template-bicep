@@ -10,6 +10,11 @@ SUBSCRIPTION_NAME ?= $(shell az account show --query name --output tsv)
 TENANT_ID ?= $(shell az account show --query tenantId --output tsv)
 
 # Bicep
+# Single source of the Bicep version: main.json embeds it, so every environment must use the same one.
+BICEP_VERSION ?= v0.43.8
+BICEP ?= $(shell command -v bicep || echo $(HOME)/.azure/bin/bicep)
+PYTHON ?= python3
+export BICEP
 SCENARIO ?= hello_world
 SCENARIO_DIR ?= infra/scenarios/$(SCENARIO)
 SCENARIO_DIR_LIST ?= $(shell find infra/scenarios -maxdepth 1 -mindepth 1 -type d -print)
@@ -37,59 +42,60 @@ install-deps-dev: ## install dependencies for development
 	@which gh > /dev/null || echo "Please install GitHub CLI: https://cli.github.com/"
 	@which trivy > /dev/null || echo "Please install Trivy: https://aquasecurity.github.io/trivy/v0.57/getting-started/installation/"
 
+.PHONY: install-bicep
+install-bicep: ## install the pinned Bicep CLI
+	az bicep install --version $(BICEP_VERSION)
+
+.PHONY: _bicep-version
+_bicep-version:
+	@$(BICEP) --version | grep -qF "version $(BICEP_VERSION:v%=%) " || { \
+		echo "Error: Bicep $(BICEP_VERSION) is required. Run 'make install-bicep'." ; \
+		exit 1 ; \
+	}
+
+.PHONY: new-scenario
+new-scenario: _bicep-version ## create a scenario skeleton (SCENARIO=<snake_case> DESCRIPTION="<one sentence>")
+	@$(PYTHON) scripts/scenario.py new "$(SCENARIO)" --description "$(DESCRIPTION)"
+	@$(MAKE) --no-print-directory docs
+
 .PHONY: lint
-lint: ## lint bicep files
-	@find $(SCENARIO_DIR) \
-		-name '*.bicep' \
-		-type f \
-		-print0 \
-		| xargs -0 -P $(PARALLEL) -I {} sh -c ' \
-			echo "Linting: {}" && \
-			az bicep lint --file {} || exit 255 \
-		'
+lint: _bicep-version ## lint all bicep files
+	$(BICEP) lint --pattern 'infra/**/*.bicep'
 
 .PHONY: trivy
 trivy: ## run trivy security scan
-	trivy config $(SCENARIO_DIR)
+	trivy config infra
 
 .PHONY: fix
-fix: ## fix formatting
-	@find $(SCENARIO_DIR) \
-		-name '*.bicep' \
-		-type f \
-		-print0 \
-		| xargs -0 -P $(PARALLEL) -I {} \
-			az bicep format \
-				--file {} \
-				--insert-final-newline
+fix: _bicep-version ## fix formatting of all bicep and bicepparam files
+	$(BICEP) format --pattern 'infra/**/*.bicep'
+	$(BICEP) format --pattern 'infra/**/*.bicepparam'
 
 .PHONY: build
-build: ## build bicep files
-	az bicep build --file $(SCENARIO_DIR)/main.bicep
+build: _bicep-version ## build main.json of all scenarios
+	$(BICEP) build --pattern 'infra/scenarios/*/main.bicep'
 
-.PHONY: git-diff
-git-diff: ## check git diff (if there are changes, it means the bicep files are not synced with the built files)
-	@if [ -n "$$(git status --porcelain)" ]; then \
-		echo "Error: Bicep files are not synced with built files. Please commit your changes." ; \
-		exit 1 ; \
-	fi
+.PHONY: docs
+docs: build ## build main.json and regenerate README blocks
+	$(PYTHON) scripts/scenario.py docs
+
+.PHONY: check
+check: _bicep-version ## run every static check (no Azure login required)
+	$(PYTHON) -m unittest discover --start-directory scripts
+	$(PYTHON) scripts/scenario.py check
 
 .PHONY: test
-test: ## test bicep files (what-if deployment)
+test: ## what-if deployment of SCENARIO (requires Azure login)
 	az deployment sub what-if \
 		--name $(DEPLOYMENT_NAME) \
 		--location $(LOCATION) \
 		--template-file $(SCENARIO_DIR)/main.bicep \
 		--parameters $(SCENARIO_DIR)/main.bicepparam
 
-.PHONY: _ci-test-base
-_ci-test-base: install-deps-dev lint build git-diff test
-
 .PHONY: ci-test
-ci-test: trivy ## ci test (scenarios run in parallel; override with PARALLEL=1 for sequential)
-	@printf '%s\n' $(SCENARIO_DIR_LIST) \
-		| xargs -P $(PARALLEL) -I {} \
-			sh -c 'echo "Test: {}" && $(MAKE) --no-print-directory _ci-test-base SCENARIO=$$(basename {})'
+ci-test: check trivy ## run static checks and what-if of all scenarios (override with PARALLEL=1 for sequential)
+	@printf '%s\n' $(notdir $(SCENARIO_DIR_LIST)) \
+		| xargs -P $(PARALLEL) -I {} $(MAKE) --no-print-directory test SCENARIO={}
 
 .PHONY: deploy
 deploy: ## deploy resources

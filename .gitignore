@@ -4,3 +4,6 @@
 # Local secrets
 *.local.env
 .env
+
+# Python
+__pycache__/

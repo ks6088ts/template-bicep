@@ -29,33 +29,37 @@ The scenario layer is responsible for:
 
 ## Parameters
 
+<!-- BEGIN GENERATED: parameters -->
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `name` | `string` | _(required)_ | Scenario name used to derive resource names. |
-| `location` | `string` | _(required)_ | Azure region for the resource group and PostgreSQL resources. |
-| `tags` | `object` | `{ scenario: name, managedBy: 'bicep' }` | Tags applied to created resources. |
-| `entraAdministrator` | `object?` | _(deployer())_ | Microsoft Entra ID administrator. When omitted, the principal executing the deployment (returned by the Bicep [`deployer()`](https://learn.microsoft.com/azure/azure-resource-manager/bicep/bicep-functions-deployment#deployer) function) is registered as the administrator. Fields when overriding: `objectId`, `principalName`, `principalType` (`'User'`\|`'Group'`\|`'ServicePrincipal'`), `tenantId`. |
-| `version` | `string` | `'18'` | PostgreSQL major version. Defaults to `18` to match the [`pgvector/pgvector:pg18`](https://hub.docker.com/r/pgvector/pgvector) reference container image. |
-| `skuName` | `string` | `'Standard_B1ms'` | Compute SKU name. |
-| `skuTier` | `string` | `'Burstable'` | SKU tier (`'Burstable'`, `'GeneralPurpose'`, `'MemoryOptimized'`). |
-| `storageSizeGB` | `int` | `32` | Storage size in GB. |
-| `enablePgvector` | `bool` | `true` | When `true`, sets `azure.extensions` configuration to `VECTOR` to enable pgvector. |
-| `firewallRules` | `array` | `[{ name: 'AllowAllAzureServices', startIpAddress: '0.0.0.0', endIpAddress: '0.0.0.0' }]` | Firewall rules. The default allows all Azure services to connect. |
-| `databases` | `array` | `[{ name: 'appdb' }]` | Initial databases to create. Each element: `{ name, charset?, collation? }`. |
-| `enableObservability` | `bool` | `false` | When `true`, deploys Log Analytics workspace and routes PostgreSQL diagnostics (all logs and metrics) to it. |
+| `name` | `string` | _(required)_ | The name of the scenario, used to derive resource names. |
+| `location` | `string` | _(required)_ | The location for the resource group and PostgreSQL Flexible Server resources. |
+| `tags` | `object` | `{ scenario: name, managedBy: 'bicep' }` | Tags applied to all resources. |
+| `entraAdministrator` | `entraAdministratorSpec?` | _(optional)_ | Microsoft Entra ID administrator for the PostgreSQL Flexible Server. When omitted, the principal executing the deployment (returned by deployer()) is registered as the administrator so the scenario can be deployed without any manual edits. Fields: `objectId`, `principalName`, `principalType`, `tenantId`. |
+| `version` | `string` | `'18'` | PostgreSQL major version. Defaults to 18 to match the pgvector/pgvector:pg18 reference image. |
+| `skuName` | `string` | `'Standard_B1ms'` | The compute SKU name for the flexible server. |
+| `skuTier` | `string` | `'Burstable'` | The SKU tier for the flexible server. Allowed: `'Burstable'`, `'GeneralPurpose'`, `'MemoryOptimized'`. |
+| `storageSizeGB` | `int` | `32` | Storage size in GB for the flexible server. |
+| `enablePgvector` | `bool` | `true` | When true, enables the pgvector extension by setting azure.extensions configuration to VECTOR. |
+| `firewallRules` | `firewallRuleSpec[]` | `[{ name: 'AllowAllAzureServices', startIpAddress: '0.0.0.0', endIpAddress: '0.0.0.0' }]` | Firewall rules to create on the flexible server. Defaults to an "Allow Azure services" rule (0.0.0.0/0.0.0.0). Fields: `name`, `startIpAddress`, `endIpAddress`. |
+| `databases` | `databaseSpec[]` | `[{ name: 'appdb' }]` | Databases to create on the flexible server. Defaults to a single "appdb" database for validation. Fields: `name`, `charset?`, `collation?`. |
+| `enableObservability` | `bool` | `false` | Enable Azure Monitor based observability resources (Log Analytics workspace and diagnostic settings). |
+<!-- END GENERATED: parameters -->
 
 ## Outputs
 
+<!-- BEGIN GENERATED: outputs -->
 | Output | Type | Description |
 | --- | --- | --- |
-| `resourceGroupId` | `string` | Resource ID of the created resource group. |
-| `resourceGroupName` | `string` | Name of the created resource group. |
-| `resourceGroupLocation` | `string` | Location of the created resource group. |
-| `postgresServerId` | `string` | Resource ID of the created PostgreSQL Flexible Server. |
-| `postgresServerName` | `string` | Name of the created PostgreSQL Flexible Server. |
-| `postgresServerFqdn` | `string` | Fully qualified domain name (FQDN) of the server; use this as the connection host. |
-| `databaseNames` | `array` | Names of databases created on the server. |
-| `logAnalyticsWorkspaceId` | `string` | Resource ID of the created Log Analytics workspace (empty when `enableObservability = false`). |
+| `resourceGroupId` | `string` | The resource ID of the created resource group. |
+| `resourceGroupName` | `string` | The name of the created resource group. |
+| `resourceGroupLocation` | `string` | The location of the created resource group. |
+| `postgresServerId` | `string` | The resource ID of the created PostgreSQL Flexible Server. |
+| `postgresServerName` | `string` | The name of the created PostgreSQL Flexible Server. |
+| `postgresServerFqdn` | `string` | The fully qualified domain name (FQDN) of the created PostgreSQL Flexible Server; use this as the connection host. |
+| `databaseNames` | `array` | The names of databases created on the flexible server. |
+| `logAnalyticsWorkspaceId` | `string` | The resource ID of the created Log Analytics workspace (empty when observability is disabled). |
+<!-- END GENERATED: outputs -->
 
 ## Usage
 
@@ -138,24 +142,23 @@ with conn.cursor() as cur:
 
 ## Architecture
 
+<!-- BEGIN GENERATED: architecture -->
 ```text
 infra/
 ├── modules/
-│   ├── diagnostic_settings/
-│   │   └── main.bicep                         # Reusable Diagnostic Settings module (CognitiveServices + PostgreSQL)
-│   ├── log_analytics_workspace/
-│   │   └── main.bicep                         # Reusable Log Analytics Workspace module
-│   ├── postgresql_flexible_server/
-│   │   └── main.bicep                         # Reusable PostgreSQL Flexible Server module (this module)
-│   └── resource_group/
-│       └── main.bicep                         # Reusable resource group module
+│   ├── diagnostic_settings/main.bicep
+│   ├── log_analytics_workspace/main.bicep
+│   ├── naming/main.bicep
+│   ├── postgresql_flexible_server/main.bicep
+│   └── resource_group/main.bicep
 └── scenarios/
     └── postgresql_flexible_server/
-        ├── main.bicep                         # Scenario entry point (this scenario)
-        ├── main.bicepparam                    # Parameter file
-        ├── main.json                          # Compiled ARM template
-        └── README.md                          # This file
+        ├── main.bicep
+        ├── main.bicepparam
+        ├── main.json
+        └── README.md
 ```
+<!-- END GENERATED: architecture -->
 
 The scenario targets `subscription` scope, creates the resource group, then provisions the PostgreSQL Flexible Server with Entra ID-only authentication. When `enableObservability = true`, it additionally creates a Log Analytics workspace and routes all server logs and metrics to it via diagnostic settings.
 

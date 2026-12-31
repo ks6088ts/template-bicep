@@ -1,4 +1,50 @@
 // ------------------
+//    TYPES
+// ------------------
+
+@export()
+@description('Microsoft Entra ID administrator of the flexible server.')
+type entraAdministratorSpec = {
+  @description('The object ID (principal ID) of the Entra principal')
+  objectId: string
+
+  @description('The display name or UPN of the Entra principal')
+  principalName: string
+
+  @description('The type of the Entra principal')
+  principalType: ('User' | 'Group' | 'ServicePrincipal')
+
+  @description('The tenant ID for the Entra administrator')
+  tenantId: string
+}
+
+@export()
+@description('A firewall rule to create.')
+type firewallRuleSpec = {
+  @description('The firewall rule name.')
+  name: string
+
+  @description('First IPv4 address of the allowed range.')
+  startIpAddress: string
+
+  @description('Last IPv4 address of the allowed range.')
+  endIpAddress: string
+}
+
+@export()
+@description('A database to create.')
+type databaseSpec = {
+  @description('The database name.')
+  name: string
+
+  @description('Character set. Defaults to UTF8.')
+  charset: string?
+
+  @description('Collation. Defaults to en_US.utf8.')
+  collation: string?
+}
+
+// ------------------
 //    PARAMETERS
 // ------------------
 
@@ -26,25 +72,13 @@ param skuTier string = 'Burstable'
 param storageSizeGB int = 32
 
 @description('Microsoft Entra ID administrator configuration')
-param entraAdministrator {
-  @description('The object ID (principal ID) of the Entra principal')
-  objectId: string
+param entraAdministrator entraAdministratorSpec
 
-  @description('The display name or UPN of the Entra principal')
-  principalName: string
+@description('Firewall rules to create on the flexible server')
+param firewallRules firewallRuleSpec[] = []
 
-  @description('The type of the Entra principal')
-  principalType: ('User' | 'Group' | 'ServicePrincipal')
-
-  @description('The tenant ID for the Entra administrator')
-  tenantId: string
-}
-
-@description('Firewall rules to create on the flexible server. Each element: { name, startIpAddress, endIpAddress }')
-param firewallRules array = []
-
-@description('Databases to create on the flexible server. Each element: { name, charset?, collation? }')
-param databases array = []
+@description('Databases to create on the flexible server')
+param databases databaseSpec[] = []
 
 @description('When true, enables the pgvector extension by setting azure.extensions configuration to VECTOR')
 param enablePgvector bool = true

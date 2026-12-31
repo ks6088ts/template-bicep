@@ -16,7 +16,7 @@ This scenario targets the subscription scope and composes reusable modules:
 2. [`storage_account` module](../../modules/storage_account/main.bicep) — creates the Storage Account, configures Entra ID-first defaults, and optionally creates containers/queues/tables/shares.
 3. [`log_analytics_workspace` module](../../modules/log_analytics_workspace/main.bicep) — creates a Log Analytics workspace when observability is enabled.
 4. [`diagnostic_settings` module](../../modules/diagnostic_settings/main.bicep) — routes Storage sub-service diagnostics (blob/queue/table/file) to Log Analytics when observability is enabled.
-5. [`role_assignment` module](../../modules/role_assignment/main.bicep) — grants Storage data roles at Storage Account scope when principal arrays are provided.
+5. [`role_assignments` module](../../modules/role_assignments/main.bicep) — grants Storage data roles at Storage Account scope when principal arrays are provided.
 
 The scenario layer is responsible for:
 
@@ -28,49 +28,52 @@ The scenario layer is responsible for:
 
 ## Parameters
 
+<!-- BEGIN GENERATED: parameters -->
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `name` | `string` | _(required)_ | Scenario name used to derive resource names. |
-| `location` | `string` | _(required)_ | Azure region for the resource group and Storage Account resources. |
-| `tags` | `object` | `{ scenario: name, managedBy: 'bicep' }` | Tags applied to created resources. |
-| `skuName` | `string` | `'Standard_LRS'` | Storage SKU (`Standard_LRS`, `Standard_GRS`, `Standard_RAGRS`, `Standard_ZRS`, `Standard_GZRS`, `Standard_RAGZRS`, `Premium_LRS`). |
-| `kind` | `string` | `'StorageV2'` | Storage kind (`StorageV2`, `BlockBlobStorage`, `FileStorage`). |
-| `accessTier` | `string` | `'Hot'` | Access tier (`Hot`, `Cool`). StorageV2 only. |
-| `enableHierarchicalNamespace` | `bool` | `false` | When `true`, enables hierarchical namespace (Data Lake Storage Gen2). StorageV2 only. |
-| `publicNetworkAccess` | `string` | `'Enabled'` | Public network access (`Enabled`/`Disabled`). |
-| `allowSharedKeyAccess` | `bool` | `false` | Escape hatch to re-enable Shared Key authorization. Defaults to `false` (Entra ID-only access). |
-| `blobContainers` | `array` | `[{ name: 'default' }]` | Blob containers to create. Each element: `{ name, publicAccess? }` (`publicAccess` defaults to `None`). |
-| `queues` | `array` | `[{ name: 'default' }]` | Queues to create. Each element: `{ name, metadata? }`. |
-| `tables` | `array` | `[{ name: 'default' }]` | Tables to create. Each element: `{ name }`. |
-| `fileShares` | `array` | `[{ name: 'default' }]` | File shares to create. Each element: `{ name, shareQuota?, accessTier? }`. |
-| `existingUserAssignedIdentities` | `array` | `[]` | Optional. Existing UAMIs to grant roles to. Each element: `{ name, resourceGroup }`. |
-| `existingServicePrincipalObjectIds` | `string[]` | `[]` | Optional. Entra service principal object IDs to grant roles to. |
-| `existingUserObjectIds` | `string[]` | `[]` | Optional. Entra user object IDs to grant roles to. |
-| `roleDefinitionIds` | `string[]` | _(see main.bicep)_ | Role definition GUIDs to grant to every principal (defaults to Blob/Queue/Table/File data contributor roles). |
-| `enableObservability` | `bool` | `false` | When `true`, deploys Log Analytics workspace and routes Storage diagnostics to it. |
+| `name` | `string` | _(required)_ | The name of the scenario, used to derive resource names. |
+| `location` | `string` | _(required)_ | The location for the resource group and Storage Account resources. |
+| `tags` | `object` | `{ scenario: name, managedBy: 'bicep' }` | Tags applied to all resources. |
+| `skuName` | `string` | `'Standard_LRS'` | The SKU name for the Storage Account. Allowed: `'Standard_LRS'`, `'Standard_GRS'`, `'Standard_RAGRS'`, `'Standard_ZRS'`, `'Standard_GZRS'`, `'Standard_RAGZRS'`, `'Premium_LRS'`. |
+| `kind` | `string` | `'StorageV2'` | The kind for the Storage Account. Allowed: `'StorageV2'`, `'BlockBlobStorage'`, `'FileStorage'`. |
+| `accessTier` | `string` | `'Hot'` | The access tier for the Storage Account (StorageV2 only). Allowed: `'Hot'`, `'Cool'`. |
+| `enableHierarchicalNamespace` | `bool` | `false` | When true, enables hierarchical namespace (Data Lake Storage Gen2). StorageV2 only. |
+| `publicNetworkAccess` | `string` | `'Enabled'` | Public network access setting. Allowed: `'Enabled'`, `'Disabled'`. |
+| `allowSharedKeyAccess` | `bool` | `false` | When true, allows Shared Key (account key / SAS) authorization. Defaults to false for Entra ID-only access. |
+| `blobContainers` | `blobContainerSpec[]` | `[{ name: 'default' }]` | Blob containers to create. Fields: `name`, `publicAccess?`. |
+| `queues` | `queueSpec[]` | `[{ name: 'default' }]` | Queues to create. Fields: `name`, `metadata?`. |
+| `tables` | `tableSpec[]` | `[{ name: 'default' }]` | Tables to create. Fields: `name`. |
+| `fileShares` | `fileShareSpec[]` | `[{ name: 'default' }]` | File shares to create. Fields: `name`, `shareQuota?`, `accessTier?`. |
+| `existingUserAssignedIdentities` | `uamiReference[]` | `[]` | Optional. Existing User Assigned Managed Identities (UAMI) to grant storage data permissions. Leave empty to skip. Fields: `name`, `resourceGroup`. |
+| `existingServicePrincipalObjectIds` | `string[]` | `[]` | Optional. Object (principal) IDs of existing Microsoft Entra service principals to grant storage data permissions. Use the object ID of the Enterprise Application, not the application (client) ID. Leave empty to skip. |
+| `existingUserObjectIds` | `string[]` | `[]` | Optional. Object IDs of existing Microsoft Entra users to grant storage data permissions. Leave empty to skip. |
+| `roleDefinitionIds` | `string[]` | _(see `main.bicep`)_ | Role definition GUIDs assigned to every existing UAMI, service principal, and user at Storage Account scope. Defaults to the Storage Blob / Queue / Table Data Contributor and Storage File Data Privileged Contributor roles. |
+| `enableObservability` | `bool` | `false` | Enable Azure Monitor based observability resources (Log Analytics workspace and diagnostic settings). |
+<!-- END GENERATED: parameters -->
 
 ## Outputs
 
+<!-- BEGIN GENERATED: outputs -->
 | Output | Type | Description |
 | --- | --- | --- |
-| `resourceGroupId` | `string` | Resource ID of the created resource group. |
-| `resourceGroupName` | `string` | Name of the created resource group. |
-| `resourceGroupLocation` | `string` | Location of the created resource group. |
-| `storageAccountId` | `string` | Resource ID of the created Storage Account. |
-| `storageAccountName` | `string` | Name of the created Storage Account. |
-| `blobEndpoint` | `string` | Blob endpoint URL. |
-| `queueEndpoint` | `string` | Queue endpoint URL. |
-| `tableEndpoint` | `string` | Table endpoint URL. |
-| `fileEndpoint` | `string` | File endpoint URL. |
-| `dfsEndpoint` | `string` | DFS endpoint URL (meaningful when `enableHierarchicalNamespace = true`). |
-| `blobContainerNames` | `array` | Names of created blob containers. |
-| `queueNames` | `array` | Names of created queues. |
-| `tableNames` | `array` | Names of created tables. |
-| `fileShareNames` | `array` | Names of created file shares. |
-| `logAnalyticsWorkspaceId` | `string` | Resource ID of the created Log Analytics workspace (empty when `enableObservability = false`). |
-| `uamiRoleAssignmentIds` | `array` | Role assignment IDs created for UAMIs. |
-| `servicePrincipalRoleAssignmentIds` | `array` | Role assignment IDs created for service principals. |
-| `userRoleAssignmentIds` | `array` | Role assignment IDs created for users. |
+| `resourceGroupId` | `string` | The resource ID of the created resource group. |
+| `resourceGroupName` | `string` | The name of the created resource group. |
+| `resourceGroupLocation` | `string` | The location of the created resource group. |
+| `storageAccountId` | `string` | The resource ID of the created Storage Account. |
+| `storageAccountName` | `string` | The name of the created Storage Account. |
+| `blobEndpoint` | `string` | The blob endpoint of the created Storage Account. |
+| `queueEndpoint` | `string` | The queue endpoint of the created Storage Account. |
+| `tableEndpoint` | `string` | The table endpoint of the created Storage Account. |
+| `fileEndpoint` | `string` | The file endpoint of the created Storage Account. |
+| `dfsEndpoint` | `string` | The dfs endpoint of the created Storage Account (meaningful when `enableHierarchicalNamespace` is true). |
+| `blobContainerNames` | `array` | The names of blob containers created. |
+| `queueNames` | `array` | The names of queues created. |
+| `tableNames` | `array` | The names of tables created. |
+| `fileShareNames` | `array` | The names of file shares created. |
+| `logAnalyticsWorkspaceId` | `string` | The resource ID of the created Log Analytics workspace (empty when observability is disabled). |
+| `uamiRoleAssignmentIds` | `string[]` | Resource IDs of role assignments granted to existing UAMIs, one per (UAMI, role) pair (empty when no UAMI is attached). |
+| `principalRoleAssignmentIds` | `string[]` | Resource IDs of role assignments granted to existing service principals and users, one per (principal, role) pair (empty when none are attached). |
+<!-- END GENERATED: outputs -->
 
 ## Usage
 
@@ -95,26 +98,25 @@ This scenario intentionally does **not** grant Storage data roles to the deploym
 
 ## Architecture
 
+<!-- BEGIN GENERATED: architecture -->
 ```text
 infra/
 ├── modules/
-│   ├── diagnostic_settings/
-│   │   └── main.bicep                         # Reusable Diagnostic Settings module (CognitiveServices + PostgreSQL + Storage sub-services)
-│   ├── log_analytics_workspace/
-│   │   └── main.bicep                         # Reusable Log Analytics Workspace module
-│   ├── resource_group/
-│   │   └── main.bicep                         # Reusable resource group module
-│   ├── role_assignment/
-│   │   └── main.bicep                         # Reusable role assignment module (CognitiveServices + Storage)
-│   └── storage_account/
-│       └── main.bicep                         # Reusable Storage Account module (this scenario uses this module)
+│   ├── diagnostic_settings/main.bicep
+│   ├── log_analytics_workspace/main.bicep
+│   ├── naming/main.bicep
+│   ├── resource_group/main.bicep
+│   ├── role_assignment/main.bicep
+│   ├── role_assignments/main.bicep
+│   └── storage_account/main.bicep
 └── scenarios/
     └── storage_account/
-        ├── main.bicep                         # Scenario entry point (this scenario)
-        ├── main.bicepparam                    # Parameter file
-        ├── main.json                          # Compiled ARM template
-        └── README.md                          # This file
+        ├── main.bicep
+        ├── main.bicepparam
+        ├── main.json
+        └── README.md
 ```
+<!-- END GENERATED: architecture -->
 
 The scenario targets `subscription` scope, creates the resource group, then provisions the Storage Account with Entra ID-first defaults. When `enableObservability = true`, it additionally creates a Log Analytics workspace and configures diagnostic settings for the blob/queue/table/file sub-services to route all logs and metrics to Log Analytics.
 
