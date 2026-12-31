@@ -1,4 +1,33 @@
 // ------------------
+//    TYPES
+// ------------------
+
+@export()
+@description('A model deployment to create. Omitted fields use the defaults of this module.')
+type modelDeploymentSpec = {
+  @description('The deployment name that clients use.')
+  name: string
+
+  @description('The model name to deploy.')
+  modelName: string
+
+  @description('The model version. When omitted, the service default is used.')
+  modelVersion: string?
+
+  @description('The model format. Defaults to OpenAI.')
+  modelFormat: string?
+
+  @description('The deployment SKU name. Defaults to GlobalStandard.')
+  skuName: string?
+
+  @description('The deployment SKU capacity. Defaults to 50.')
+  skuCapacity: int?
+
+  @description('The Responsible AI policy name.')
+  raiPolicyName: string?
+}
+
+// ------------------
 //    PARAMETERS
 // ------------------
 

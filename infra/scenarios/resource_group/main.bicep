@@ -1,5 +1,7 @@
 targetScope = 'subscription'
 
+import * as naming from '../../modules/naming/main.bicep'
+
 // ------------------
 //    PARAMETERS
 // ------------------
@@ -22,14 +24,14 @@ param tags object = {
 //    VARIABLES
 // ------------------
 
-var resourceGroupName = 'rg-templatebicep-${name}'
+var resourceGroupName = naming.resourceGroupName(name)
 
 // ------------------
 //    RESOURCES
 // ------------------
 
 module resourceGroup '../../modules/resource_group/main.bicep' = {
-  name: take('${name}-rg-deployment', 64)
+  name: naming.deploymentName(name, 'rg')
   params: {
     name: resourceGroupName
     location: location

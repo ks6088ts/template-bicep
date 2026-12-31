@@ -13,31 +13,45 @@ on:
   workflow_dispatch:
 
 permissions:
-  id-token: write
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
-  discover:
+  static:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
-      scenarios: ${{ steps.find.outputs.scenarios }}
+      scenarios: ${{ steps.select.outputs.scenarios }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
-      - name: Discover scenarios
-        id: find
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Install Bicep
+        run: make install-bicep
+      - name: Run static checks
+        run: make check
+      - name: Select scenarios for what-if
+        id: select
+        env:
+          # Feature branches test only what they change; main, schedule, and manual runs test everything.
+          BASE: ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' && 'origin/main' || '' }}
         run: |
-          scenarios=$(find infra/scenarios -mindepth 1 -maxdepth 1 -type d -exec basename {} \; | sort | jq -R . | jq -sc .)
+          scenarios=$(python3 scripts/scenario.py affected --base "$BASE")
           echo "scenarios=$scenarios" >> "$GITHUB_OUTPUT"
-          echo "Discovered scenarios: $scenarios"
+          echo "What-if targets: $scenarios" >> "$GITHUB_STEP_SUMMARY"
 
   trivy:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       TRIVY_VERSION: v0.69.3
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Install Trivy
         uses: aquasecurity/setup-trivy@e07451d2e059ed86c2870430ea286b3a9e0bf241
         with:
@@ -45,39 +59,29 @@ jobs:
       - name: Run Trivy
         run: make trivy
 
-  infra:
-    needs: discover
+  what-if:
+    needs: static
+    if: needs.static.outputs.scenarios != '[]'
     strategy:
       fail-fast: false
       matrix:
-        platform: [ubuntu-latest]
-        scenario: ${{ fromJson(needs.discover.outputs.scenarios) }}
-    runs-on: ${{ matrix.platform }}
+        scenario: ${{ fromJson(needs.static.outputs.scenarios) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment: dev
-    env:
-      ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
-      ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
-      ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
-      AZURE_CLI_VERSION: 2.86.0
-      BICEP_CLI_VERSION: v0.43.8
+    permissions:
+      contents: read
+      id-token: write
     steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
       - name: Log into Azure
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ secrets.ARM_CLIENT_ID }}
           tenant-id: ${{ secrets.ARM_TENANT_ID }}
           subscription-id: ${{ secrets.ARM_SUBSCRIPTION_ID }}
-      - name: Checkout code
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Install Azure CLI
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --allow-downgrades azure-cli=${{ env.AZURE_CLI_VERSION }}-1~$(lsb_release -cs)
-          az bicep install --version ${{ env.BICEP_CLI_VERSION }}
-          az --version
-          az bicep version
-      - name: Run CI tests for ${{ matrix.scenario }}
-        run: |
-          make _ci-test-base SCENARIO=${{ matrix.scenario }}
+      - name: Install Bicep
+        run: make install-bicep
+      - name: Run what-if
+        run: make test SCENARIO=${{ matrix.scenario }}

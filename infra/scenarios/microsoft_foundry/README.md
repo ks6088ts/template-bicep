@@ -16,7 +16,7 @@ This scenario targets the subscription scope and composes reusable modules:
 2. [`microsoft_foundry` module](../../modules/microsoft_foundry/main.bicep) — creates the Azure AI Foundry account.
 3. [`microsoft_foundry_project` module](../../modules/microsoft_foundry_project/main.bicep) — creates the Foundry project under the account.
 4. [`microsoft_foundry_model_deployment` module](../../modules/microsoft_foundry_model_deployment/main.bicep) — creates model deployments under the account.
-5. [`role_assignment` module](../../modules/role_assignment/main.bicep) — grants Foundry inference permissions to any combination of existing UAMIs, service principals, and users at account scope (all opt-in via array parameters).
+5. [`role_assignments` module](../../modules/role_assignments/main.bicep) — grants Foundry inference permissions to any combination of existing UAMIs, service principals, and users at account scope (all opt-in via array parameters).
 6. [`log_analytics_workspace` module](../../modules/log_analytics_workspace/main.bicep) — creates a Log Analytics workspace when observability is enabled.
 7. [`application_insights` module](../../modules/application_insights/main.bicep) — creates workspace-based Application Insights when observability is enabled.
 8. [`diagnostic_settings` module](../../modules/diagnostic_settings/main.bicep) — routes Foundry account logs/metrics to Log Analytics when observability is enabled.
@@ -35,38 +35,41 @@ For every supplied identity, the scenario emits one role assignment per entry in
 
 ## Parameters
 
+<!-- BEGIN GENERATED: parameters -->
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `name` | `string` | _(required)_ | Scenario name used to derive resource names. |
-| `location` | `string` | _(required)_ | Azure region for the resource group and Foundry resources. |
-| `tags` | `object` | `{ scenario: name, managedBy: 'bicep' }` | Tags applied to created resources. |
-| `existingUserAssignedIdentities` | `array` | `[]` | Optional. Existing UAMIs to grant Foundry call permissions. Each item is `{ name: string, resourceGroup: string }`. Leave empty to skip the role assignment. |
-| `existingServicePrincipalObjectIds` | `array` | `[]` | Optional. Object (principal) IDs of existing Microsoft Entra service principals to grant Foundry call permissions. Use service principal object IDs (Enterprise Application), not the application/client IDs. Leave empty to skip the role assignment. |
-| `existingUserObjectIds` | `array` | `[]` | Optional. Object IDs of existing Microsoft Entra users to grant Foundry call permissions. Leave empty to skip the role assignment. |
-| `disableLocalAuth` | `bool` | `true` | Disable local authentication (API keys) on the Foundry account. Set to `false` to enable API key based authentication. |
-| `enableObservability` | `bool` | `false` | Optional. When `true`, deploys Log Analytics, workspace-based Application Insights, Foundry diagnostic settings, and an App Insights project connection for tracing. |
-| `models` | `array` | See `main.bicep` | Model deployments to create under the Foundry account. |
-| `roleDefinitionIds` | `array` | `['5e0bd9bd-7b93-4f28-af87-19fc36ad61bd']` | Role definition GUIDs to assign at Foundry account scope. For each role, one role assignment is emitted per supplied identity in each of the three identity arrays. |
+| `name` | `string` | _(required)_ | The name of the scenario, used to derive resource names. |
+| `location` | `string` | _(required)_ | The location for the resource group and Azure AI Foundry resources. |
+| `tags` | `object` | `{ scenario: name, managedBy: 'bicep' }` | Tags applied to all resources. |
+| `existingUserAssignedIdentities` | `uamiReference[]` | `[]` | Optional. Existing User Assigned Managed Identities (UAMI) to grant Azure AI Foundry inference permissions. Leave empty to skip. Fields: `name`, `resourceGroup`. |
+| `existingServicePrincipalObjectIds` | `string[]` | `[]` | Optional. Object (principal) IDs of existing Microsoft Entra service principals to grant Azure AI Foundry inference permissions. Use the object ID of the Enterprise Application, not the application (client) ID. Leave empty to skip. |
+| `existingUserObjectIds` | `string[]` | `[]` | Optional. Object IDs of existing Microsoft Entra users to grant Azure AI Foundry inference permissions. Leave empty to skip. |
+| `disableLocalAuth` | `bool` | `true` | Disable local authentication (API keys) on the Azure AI Foundry account. Set to false to enable API key based authentication. |
+| `enableObservability` | `bool` | `false` | Enable Azure Monitor based observability resources (Log Analytics, Application Insights, diagnostic settings, and Foundry project tracing connection). |
+| `models` | `modelDeploymentSpec[]` | _(see `main.bicep`)_ | The list of model deployments to create in Azure AI Foundry. Defaults target models broadly available in regions such as japaneast; override via main.bicepparam if the target region/quota differs. Fields: `name`, `modelName`, `modelVersion?`, `modelFormat?`, `skuName?`, `skuCapacity?`, `raiPolicyName?`. |
+| `roleDefinitionIds` | `string[]` | `['5e0bd9bd-7b93-4f28-af87-19fc36ad61bd']` | Role definition GUIDs assigned to every existing UAMI, service principal, and user at Azure AI Foundry account scope. Defaults to Cognitive Services OpenAI User. |
+<!-- END GENERATED: parameters -->
 
 ## Outputs
 
+<!-- BEGIN GENERATED: outputs -->
 | Output | Type | Description |
 | --- | --- | --- |
-| `resourceGroupId` | `string` | Resource ID of the created resource group. |
-| `resourceGroupName` | `string` | Name of the created resource group. |
-| `resourceGroupLocation` | `string` | Location of the created resource group. |
-| `foundryAccountId` | `string` | Resource ID of the created Foundry account. |
-| `foundryAccountName` | `string` | Name of the created Foundry account. |
-| `foundryEndpoint` | `string` | Endpoint of the created Foundry account. |
-| `foundryProjectId` | `string` | Resource ID of the created Foundry project. |
-| `foundryProjectName` | `string` | Name of the created Foundry project. |
-| `deployedModelNames` | `array` | Names of requested model deployments. |
-| `logAnalyticsWorkspaceId` | `string` | Resource ID of the created Log Analytics workspace (empty when `enableObservability = false`). |
-| `applicationInsightsId` | `string` | Resource ID of the created Application Insights component (empty when `enableObservability = false`). |
-| `applicationInsightsConnectionString` | `string` | Application Insights connection string used for Foundry tracing (empty when `enableObservability = false`). |
-| `uamiRoleAssignmentIds` | `array` | Resource IDs of role assignments granted to the supplied UAMIs (empty when no UAMI is attached). One entry per (UAMI, roleDefinitionId) pair. |
-| `servicePrincipalRoleAssignmentIds` | `array` | Resource IDs of role assignments granted to the supplied service principals (empty when no service principal is attached). One entry per (servicePrincipal, roleDefinitionId) pair. |
-| `userRoleAssignmentIds` | `array` | Resource IDs of role assignments granted to the supplied users (empty when no user is attached). One entry per (user, roleDefinitionId) pair. |
+| `resourceGroupId` | `string` | The resource ID of the created resource group. |
+| `resourceGroupName` | `string` | The name of the created resource group. |
+| `resourceGroupLocation` | `string` | The location of the created resource group. |
+| `foundryAccountId` | `string` | The resource ID of the created Azure AI Foundry account. |
+| `foundryAccountName` | `string` | The name of the created Azure AI Foundry account. |
+| `foundryEndpoint` | `string` | The endpoint of the created Azure AI Foundry account. |
+| `foundryProjectId` | `string` | The resource ID of the created Azure AI Foundry project. |
+| `foundryProjectName` | `string` | The name of the created Azure AI Foundry project. |
+| `deployedModelNames` | `array` | The names of model deployments requested by this scenario. |
+| `logAnalyticsWorkspaceId` | `string` | The resource ID of the created Log Analytics workspace (empty when observability is disabled). |
+| `applicationInsightsId` | `string` | The resource ID of the created Application Insights component (empty when observability is disabled). |
+| `applicationInsightsConnectionString` | `string` | The connection string of the created Application Insights component (empty when observability is disabled). |
+| `uamiRoleAssignmentIds` | `string[]` | Resource IDs of role assignments granted to existing UAMIs, one per (UAMI, role) pair (empty when no UAMI is attached). |
+| `principalRoleAssignmentIds` | `string[]` | Resource IDs of role assignments granted to existing service principals and users, one per (principal, role) pair (empty when none are attached). |
+<!-- END GENERATED: outputs -->
 
 ## Usage
 
@@ -85,7 +88,7 @@ Or with the repository `Makefile`:
 make deploy SCENARIO=microsoft_foundry
 ```
 
-If target region does not support one of the default models (`gpt-4o`, `gpt-5`, `text-embedding-3-large`, `text-embedding-3-small`), edit `main.bicepparam` and remove/replace unsupported entries in `models` to match what is available in your region/quota. For example, `gpt-5` (version `2025-08-07`, GlobalStandard) is not available in `japaneast`; deploy in regions such as `eastus2` or `swedencentral`, or remove the entry from `models`.
+If target region does not support one of the default models (`gpt-5.4-mini`, `gpt-5`, `text-embedding-3-large`, `text-embedding-3-small`), edit `main.bicepparam` and remove/replace unsupported entries in `models` to match what is available in your region/quota. Check availability with `az cognitiveservices model list --location <region>`.
 
 The `microsoft_foundry` module defaults `disableLocalAuth` to `true` (API keys disabled, Entra ID only). The bundled `main.bicepparam` overrides this with `param disableLocalAuth = false`, so deploying with the bundled parameter file enables API key based authentication on the Foundry account. Set `param disableLocalAuth = true` in `main.bicepparam` (or remove the line to fall back to the module default) to require Entra ID authentication only.
 
@@ -102,7 +105,7 @@ client = AzureOpenAI(
 )
 
 response = client.chat.completions.create(
-    model="gpt-4o",
+    model="gpt-5.4-mini",
     messages=[{"role": "user", "content": "Hello from UAMI"}]
 )
 print(response.choices[0].message.content)
@@ -110,34 +113,29 @@ print(response.choices[0].message.content)
 
 ## Architecture
 
+<!-- BEGIN GENERATED: architecture -->
 ```text
 infra/
 ├── modules/
-│   ├── application_insights/
-│   │   └── main.bicep                       # Reusable Application Insights module
-│   ├── diagnostic_settings/
-│   │   └── main.bicep                       # Reusable Diagnostic Settings module
-│   ├── log_analytics_workspace/
-│   │   └── main.bicep                       # Reusable Log Analytics Workspace module
-│   ├── microsoft_foundry/
-│   │   └── main.bicep                       # Reusable Azure AI Foundry account module
-│   ├── microsoft_foundry_connection/
-│   │   └── main.bicep                       # Reusable Foundry project connection module
-│   ├── microsoft_foundry_model_deployment/
-│   │   └── main.bicep                       # Reusable model deployment module
-│   ├── microsoft_foundry_project/
-│   │   └── main.bicep                       # Reusable Foundry project module
-│   ├── resource_group/
-│   │   └── main.bicep                       # Reusable resource group module
-│   └── role_assignment/
-│       └── main.bicep                       # Reusable role assignment module
+│   ├── application_insights/main.bicep
+│   ├── diagnostic_settings/main.bicep
+│   ├── log_analytics_workspace/main.bicep
+│   ├── microsoft_foundry/main.bicep
+│   ├── microsoft_foundry_connection/main.bicep
+│   ├── microsoft_foundry_model_deployment/main.bicep
+│   ├── microsoft_foundry_project/main.bicep
+│   ├── naming/main.bicep
+│   ├── resource_group/main.bicep
+│   ├── role_assignment/main.bicep
+│   └── role_assignments/main.bicep
 └── scenarios/
     └── microsoft_foundry/
-        ├── main.bicep                       # Scenario entry point (this scenario)
-        ├── main.bicepparam                  # Parameter file
-        ├── main.json                        # Compiled ARM template
-        └── README.md                        # This file
+        ├── main.bicep
+        ├── main.bicepparam
+        ├── main.json
+        └── README.md
 ```
+<!-- END GENERATED: architecture -->
 
 The scenario targets `subscription` scope, creates the resource group and Foundry resources, and deploys models sequentially. When any of the three identity arrays is non-empty, it also grants inference permissions on the Foundry account to those identities; one role assignment is emitted per (identity, roleDefinitionId) pair. When `enableObservability = true`, it additionally creates Log Analytics/Application Insights, routes Foundry account diagnostics to Log Analytics, and registers Application Insights as a Foundry project connection for tracing.
 

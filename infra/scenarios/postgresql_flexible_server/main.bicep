@@ -1,5 +1,8 @@
 targetScope = 'subscription'
 
+import * as naming from '../../modules/naming/main.bicep'
+import { databaseSpec, entraAdministratorSpec, firewallRuleSpec } from '../../modules/postgresql_flexible_server/main.bicep'
+
 // ------------------
 //    PARAMETERS
 // ------------------
@@ -19,19 +22,7 @@ param tags object = {
 }
 
 @description('Microsoft Entra ID administrator for the PostgreSQL Flexible Server. When omitted, the principal executing the deployment (returned by deployer()) is registered as the administrator so the scenario can be deployed without any manual edits.')
-param entraAdministrator {
-  @description('The object ID (principal ID) of the Entra principal')
-  objectId: string
-
-  @description('The display name or UPN of the Entra principal')
-  principalName: string
-
-  @description('The type of the Entra principal')
-  principalType: ('User' | 'Group' | 'ServicePrincipal')
-
-  @description('The tenant ID for the Entra administrator')
-  tenantId: string
-}?
+param entraAdministrator entraAdministratorSpec?
 
 @description('PostgreSQL major version. Defaults to 18 to match the pgvector/pgvector:pg18 reference image.')
 param version string = '18'
@@ -50,7 +41,7 @@ param storageSizeGB int = 32
 param enablePgvector bool = true
 
 @description('Firewall rules to create on the flexible server. Defaults to an "Allow Azure services" rule (0.0.0.0/0.0.0.0).')
-param firewallRules array = [
+param firewallRules firewallRuleSpec[] = [
   {
     name: 'AllowAllAzureServices'
     startIpAddress: '0.0.0.0'
@@ -59,7 +50,7 @@ param firewallRules array = [
 ]
 
 @description('Databases to create on the flexible server. Defaults to a single "appdb" database for validation.')
-param databases array = [
+param databases databaseSpec[] = [
   {
     name: 'appdb'
   }
@@ -72,9 +63,9 @@ param enableObservability bool = false
 //    VARIABLES
 // ------------------
 
-var resourceGroupName = 'rg-templatebicep-${name}'
-var postgresServerName = take(toLower(replace('psql-${name}', '_', '-')), 63)
-var logAnalyticsWorkspaceName = take(toLower(replace('law-${name}', '_', '-')), 63)
+var resourceGroupName = naming.resourceGroupName(name)
+var postgresServerName = naming.hyphenatedName('psql-${name}', 63)
+var logAnalyticsWorkspaceName = naming.hyphenatedName('law-${name}', 63)
 var postgresDiagnosticSettingsName = take('diag-${postgresServerName}', 256)
 
 // Resolve the effective Microsoft Entra administrator.
@@ -95,7 +86,7 @@ var effectiveEntraAdministrator = entraAdministrator ?? {
 // ------------------
 
 module resourceGroup '../../modules/resource_group/main.bicep' = {
-  name: take('${name}-rg-deployment', 64)
+  name: naming.deploymentName(name, 'rg')
   params: {
     name: resourceGroupName
     location: location
@@ -104,7 +95,7 @@ module resourceGroup '../../modules/resource_group/main.bicep' = {
 }
 
 module postgresServer '../../modules/postgresql_flexible_server/main.bicep' = {
-  name: take('${name}-psql-deployment', 64)
+  name: naming.deploymentName(name, 'psql')
   scope: az.resourceGroup(resourceGroupName)
   params: {
     name: postgresServerName
@@ -123,7 +114,7 @@ module postgresServer '../../modules/postgresql_flexible_server/main.bicep' = {
 }
 
 module logAnalyticsWorkspace '../../modules/log_analytics_workspace/main.bicep' = if (enableObservability) {
-  name: take('${name}-law-deployment', 64)
+  name: naming.deploymentName(name, 'law')
   scope: az.resourceGroup(resourceGroupName)
   params: {
     name: logAnalyticsWorkspaceName
@@ -134,7 +125,7 @@ module logAnalyticsWorkspace '../../modules/log_analytics_workspace/main.bicep' 
 }
 
 module postgresDiagnosticSettings '../../modules/diagnostic_settings/main.bicep' = if (enableObservability) {
-  name: take('${name}-psql-diag-deployment', 64)
+  name: naming.deploymentName(name, 'psql-diag')
   scope: az.resourceGroup(resourceGroupName)
   params: {
     name: postgresDiagnosticSettingsName
@@ -164,7 +155,7 @@ output postgresServerId string = postgresServer.outputs.id
 @description('The name of the created PostgreSQL Flexible Server')
 output postgresServerName string = postgresServer.outputs.name
 
-@description('The fully qualified domain name (FQDN) of the created PostgreSQL Flexible Server')
+@description('The fully qualified domain name (FQDN) of the created PostgreSQL Flexible Server; use this as the connection host')
 output postgresServerFqdn string = postgresServer.outputs.fullyQualifiedDomainName
 
 @description('The names of databases created on the flexible server')

@@ -68,22 +68,34 @@ resource storageAccount 'Microsoft.Storage/storageAccounts@2024-01-01' existing 
   name: targetName
 }
 
-resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2024-01-01' existing = if (isStorage && contains(storageServices, 'blob')) {
+resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2024-01-01' existing = if (isStorage && contains(
+  storageServices,
+  'blob'
+)) {
   parent: storageAccount
   name: 'default'
 }
 
-resource queueService 'Microsoft.Storage/storageAccounts/queueServices@2024-01-01' existing = if (isStorage && contains(storageServices, 'queue')) {
+resource queueService 'Microsoft.Storage/storageAccounts/queueServices@2024-01-01' existing = if (isStorage && contains(
+  storageServices,
+  'queue'
+)) {
   parent: storageAccount
   name: 'default'
 }
 
-resource tableService 'Microsoft.Storage/storageAccounts/tableServices@2024-01-01' existing = if (isStorage && contains(storageServices, 'table')) {
+resource tableService 'Microsoft.Storage/storageAccounts/tableServices@2024-01-01' existing = if (isStorage && contains(
+  storageServices,
+  'table'
+)) {
   parent: storageAccount
   name: 'default'
 }
 
-resource fileService 'Microsoft.Storage/storageAccounts/fileServices@2024-01-01' existing = if (isStorage && contains(storageServices, 'file')) {
+resource fileService 'Microsoft.Storage/storageAccounts/fileServices@2024-01-01' existing = if (isStorage && contains(
+  storageServices,
+  'file'
+)) {
   parent: storageAccount
   name: 'default'
 }
@@ -112,7 +124,10 @@ resource diagnosticSettingsServer 'Microsoft.Insights/diagnosticSettings@2021-05
   }
 }
 
-resource diagnosticSettingsStorageBlob 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (isStorage && contains(storageServices, 'blob')) {
+resource diagnosticSettingsStorageBlob 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (isStorage && contains(
+  storageServices,
+  'blob'
+)) {
   scope: blobService
   name: name
   properties: {
@@ -122,7 +137,10 @@ resource diagnosticSettingsStorageBlob 'Microsoft.Insights/diagnosticSettings@20
   }
 }
 
-resource diagnosticSettingsStorageQueue 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (isStorage && contains(storageServices, 'queue')) {
+resource diagnosticSettingsStorageQueue 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (isStorage && contains(
+  storageServices,
+  'queue'
+)) {
   scope: queueService
   name: name
   properties: {
@@ -132,7 +150,10 @@ resource diagnosticSettingsStorageQueue 'Microsoft.Insights/diagnosticSettings@2
   }
 }
 
-resource diagnosticSettingsStorageTable 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (isStorage && contains(storageServices, 'table')) {
+resource diagnosticSettingsStorageTable 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (isStorage && contains(
+  storageServices,
+  'table'
+)) {
   scope: tableService
   name: name
   properties: {
@@ -142,7 +163,10 @@ resource diagnosticSettingsStorageTable 'Microsoft.Insights/diagnosticSettings@2
   }
 }
 
-resource diagnosticSettingsStorageFile 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (isStorage && contains(storageServices, 'file')) {
+resource diagnosticSettingsStorageFile 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (isStorage && contains(
+  storageServices,
+  'file'
+)) {
   scope: fileService
   name: name
   properties: {

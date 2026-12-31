@@ -1,38 +1,8 @@
 targetScope = 'subscription'
 
-// ------------------
-//    TYPES
-// ------------------
-
-@description('Reference to an existing User Assigned Managed Identity (UAMI).')
-type uamiReference = {
-  @description('The name of the existing User Assigned Managed Identity.')
-  name: string
-
-  @description('The resource group name where the existing UAMI lives.')
-  resourceGroup: string
-}
-
-@description('A (UAMI, role definition) pair for granting storage data permissions to an existing UAMI at Storage Account scope.')
-type uamiRolePair = {
-  @description('Index of the UAMI in `existingUserAssignedIdentities` whose principalId receives the role.')
-  uamiIndex: int
-
-  @description('Role definition GUID to grant at Storage Account scope.')
-  roleDefinitionGuid: string
-}
-
-@description('A (principal, role definition) pair for granting storage data permissions to an existing service principal or user at Storage Account scope.')
-type principalRolePair = {
-  @description('The Microsoft Entra principal (object) ID that receives the role.')
-  principalId: string
-
-  @description('The principal type for the role assignment.')
-  principalType: 'ServicePrincipal' | 'User'
-
-  @description('Role definition GUID to grant at Storage Account scope.')
-  roleDefinitionGuid: string
-}
+import * as naming from '../../modules/naming/main.bicep'
+import { blobContainerSpec, fileShareSpec, queueSpec, tableSpec } from '../../modules/storage_account/main.bicep'
+import { uamiReference } from '../../modules/role_assignments/main.bicep'
 
 // ------------------
 //    PARAMETERS
@@ -92,44 +62,44 @@ param publicNetworkAccess string = 'Enabled'
 @description('When true, allows Shared Key (account key / SAS) authorization. Defaults to false for Entra ID-only access.')
 param allowSharedKeyAccess bool = false
 
-@description('Blob containers to create. Each element: { name: string, publicAccess?: None|Blob|Container }')
-param blobContainers array = [
+@description('Blob containers to create')
+param blobContainers blobContainerSpec[] = [
   {
     name: 'default'
   }
 ]
 
-@description('Queues to create. Each element: { name: string, metadata?: object }')
-param queues array = [
+@description('Queues to create')
+param queues queueSpec[] = [
   {
     name: 'default'
   }
 ]
 
-@description('Tables to create. Each element: { name: string }')
-param tables array = [
+@description('Tables to create')
+param tables tableSpec[] = [
   {
     name: 'default'
   }
 ]
 
-@description('File shares to create. Each element: { name: string, shareQuota?: int, accessTier?: TransactionOptimized|Hot|Cool }')
-param fileShares array = [
+@description('File shares to create')
+param fileShares fileShareSpec[] = [
   {
     name: 'default'
   }
 ]
 
-@description('Optional. Array of existing User Assigned Managed Identities (UAMI) to grant storage data permissions. Defaults to an empty array, in which case no UAMI is granted.')
+@description('Optional. Existing User Assigned Managed Identities (UAMI) to grant storage data permissions. Leave empty to skip.')
 param existingUserAssignedIdentities uamiReference[] = []
 
-@description('Optional. Array of object (principal) IDs of existing Microsoft Entra service principals to grant storage data permissions. Defaults to an empty array.')
+@description('Optional. Object (principal) IDs of existing Microsoft Entra service principals to grant storage data permissions. Use the object ID of the Enterprise Application, not the application (client) ID. Leave empty to skip.')
 param existingServicePrincipalObjectIds string[] = []
 
-@description('Optional. Array of object IDs of existing Microsoft Entra users to grant storage data permissions. Defaults to an empty array.')
+@description('Optional. Object IDs of existing Microsoft Entra users to grant storage data permissions. Leave empty to skip.')
 param existingUserObjectIds string[] = []
 
-@description('Role definition GUIDs assigned to every existing UAMI, service principal, and user at Storage Account scope.')
+@description('Role definition GUIDs assigned to every existing UAMI, service principal, and user at Storage Account scope. Defaults to the Storage Blob / Queue / Table Data Contributor and Storage File Data Privileged Contributor roles.')
 param roleDefinitionIds string[] = [
   'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
   '974c5e8b-45b9-4653-ba55-5f855dd0fb88'
@@ -144,63 +114,18 @@ param enableObservability bool = false
 //    VARIABLES
 // ------------------
 
-var resourceGroupName = 'rg-templatebicep-${name}'
+var resourceGroupName = naming.resourceGroupName(name)
 var suffix = uniqueString(subscription().id, name)
-var storageAccountName = take(toLower(replace(replace('st${name}${suffix}', '_', ''), '-', '')), 24)
-var logAnalyticsWorkspaceName = take(toLower(replace('law-${name}', '_', '-')), 63)
+var storageAccountName = naming.alphanumericName('st${name}${suffix}', 24)
+var logAnalyticsWorkspaceName = naming.hyphenatedName('law-${name}', 63)
 var storageDiagnosticSettingsName = take('diag-${storageAccountName}', 64)
-
-// Cross-product each identity source with `roleDefinitionIds` into flat lists. `map`/`flatten`
-// naturally produce empty lists for empty inputs, so no flag variables or `if` guards are needed
-// at the loop sites. UAMI principalIds are resolved at deployment time inside the module loop
-// (Bicep requires compile-time-known values in `var` cross products and `for` counts).
-var uamiRolePairs uamiRolePair[] = flatten(map(
-  range(0, length(existingUserAssignedIdentities)),
-  uamiIndex =>
-    map(roleDefinitionIds, role => {
-      uamiIndex: uamiIndex
-      roleDefinitionGuid: role
-    })
-))
-
-var principalRolePairs principalRolePair[] = concat(
-  flatten(map(
-    existingServicePrincipalObjectIds,
-    pid =>
-      map(roleDefinitionIds, role => {
-        principalId: pid
-        principalType: 'ServicePrincipal'
-        roleDefinitionGuid: role
-      })
-  )),
-  flatten(map(
-    existingUserObjectIds,
-    pid =>
-      map(roleDefinitionIds, role => {
-        principalId: pid
-        principalType: 'User'
-        roleDefinitionGuid: role
-      })
-  ))
-)
-
-// ------------------
-//    EXISTING RESOURCES
-// ------------------
-
-resource uamis 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' existing = [
-  for uami in existingUserAssignedIdentities: {
-    scope: az.resourceGroup(uami.resourceGroup)
-    name: uami.name
-  }
-]
 
 // ------------------
 //    RESOURCES
 // ------------------
 
 module resourceGroup '../../modules/resource_group/main.bicep' = {
-  name: take('${name}-rg-deployment', 64)
+  name: naming.deploymentName(name, 'rg')
   params: {
     name: resourceGroupName
     location: location
@@ -209,7 +134,7 @@ module resourceGroup '../../modules/resource_group/main.bicep' = {
 }
 
 module storageAccount '../../modules/storage_account/main.bicep' = {
-  name: take('${name}-storage-deployment', 64)
+  name: naming.deploymentName(name, 'storage')
   scope: az.resourceGroup(resourceGroupName)
   params: {
     name: storageAccountName
@@ -230,7 +155,7 @@ module storageAccount '../../modules/storage_account/main.bicep' = {
 }
 
 module logAnalyticsWorkspace '../../modules/log_analytics_workspace/main.bicep' = if (enableObservability) {
-  name: take('${name}-law-deployment', 64)
+  name: naming.deploymentName(name, 'law')
   scope: az.resourceGroup(resourceGroupName)
   params: {
     name: logAnalyticsWorkspaceName
@@ -241,7 +166,7 @@ module logAnalyticsWorkspace '../../modules/log_analytics_workspace/main.bicep' 
 }
 
 module storageDiagnosticSettings '../../modules/diagnostic_settings/main.bicep' = if (enableObservability) {
-  name: take('${name}-diag-deployment', 64)
+  name: naming.deploymentName(name, 'diag')
   scope: az.resourceGroup(resourceGroupName)
   params: {
     name: storageDiagnosticSettingsName
@@ -254,35 +179,19 @@ module storageDiagnosticSettings '../../modules/diagnostic_settings/main.bicep' 
   ]
 }
 
-module uamiRoleAssignments '../../modules/role_assignment/main.bicep' = [
-  for (pair, i) in uamiRolePairs: {
-    name: take('${name}-uami-role-${i}-deployment', 64)
-    scope: az.resourceGroup(resourceGroupName)
-    params: {
-      targetKind: 'StorageAccount'
-      targetName: storageAccountName
-      principalId: uamis[pair.uamiIndex].properties.principalId
-      principalType: 'ServicePrincipal'
-      roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', pair.roleDefinitionGuid)
-    }
-    dependsOn: [storageAccount]
+module roleAssignments '../../modules/role_assignments/main.bicep' = {
+  name: naming.deploymentName(name, 'roles')
+  scope: az.resourceGroup(resourceGroupName)
+  params: {
+    targetKind: 'StorageAccount'
+    targetName: storageAccountName
+    userAssignedIdentities: existingUserAssignedIdentities
+    servicePrincipalObjectIds: existingServicePrincipalObjectIds
+    userObjectIds: existingUserObjectIds
+    roleDefinitionIds: roleDefinitionIds
   }
-]
-
-module principalRoleAssignments '../../modules/role_assignment/main.bicep' = [
-  for (pair, i) in principalRolePairs: {
-    name: take('${name}-principal-role-${i}-deployment', 64)
-    scope: az.resourceGroup(resourceGroupName)
-    params: {
-      targetKind: 'StorageAccount'
-      targetName: storageAccountName
-      principalId: pair.principalId
-      principalType: pair.principalType
-      roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', pair.roleDefinitionGuid)
-    }
-    dependsOn: [storageAccount]
-  }
-]
+  dependsOn: [storageAccount]
+}
 
 // ------------------
 //    OUTPUTS
@@ -315,7 +224,7 @@ output tableEndpoint string = storageAccount.outputs.tableEndpoint
 @description('The file endpoint of the created Storage Account')
 output fileEndpoint string = storageAccount.outputs.fileEndpoint
 
-@description('The dfs endpoint of the created Storage Account')
+@description('The dfs endpoint of the created Storage Account (meaningful when `enableHierarchicalNamespace` is true)')
 output dfsEndpoint string = storageAccount.outputs.dfsEndpoint
 
 @description('The names of blob containers created')
@@ -333,10 +242,8 @@ output fileShareNames array = storageAccount.outputs.fileShareNames
 @description('The resource ID of the created Log Analytics workspace (empty when observability is disabled)')
 output logAnalyticsWorkspaceId string = logAnalyticsWorkspace.?outputs.id ?? ''
 
-@description('Resource IDs of role assignments granted to every existing User Assigned Managed Identity (empty when no UAMI is attached).')
-output uamiRoleAssignmentIds string[] = [for (pair, i) in uamiRolePairs: uamiRoleAssignments[i].outputs.id]
+@description('Resource IDs of role assignments granted to existing UAMIs, one per (UAMI, role) pair (empty when no UAMI is attached)')
+output uamiRoleAssignmentIds string[] = roleAssignments.outputs.uamiRoleAssignmentIds
 
-@description('Resource IDs of role assignments granted to every existing service principal and user (empty when none are attached).')
-output principalRoleAssignmentIds string[] = [
-  for (pair, i) in principalRolePairs: principalRoleAssignments[i].outputs.id
-]
+@description('Resource IDs of role assignments granted to existing service principals and users, one per (principal, role) pair (empty when none are attached)')
+output principalRoleAssignmentIds string[] = roleAssignments.outputs.principalRoleAssignmentIds

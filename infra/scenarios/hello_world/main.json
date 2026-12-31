@@ -5,20 +5,22 @@
     "_generator": {
       "name": "bicep",
       "version": "0.43.8.12551",
-      "templateHash": "14889841079698589211"
+      "templateHash": "17114029946555335802"
     }
   },
   "parameters": {
     "name": {
       "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
       "metadata": {
-        "description": "The name of the scenario"
+        "description": "The name of the scenario, used to derive the generated name"
       }
     },
     "location": {
       "type": "string",
       "metadata": {
-        "description": "The location for the resource group"
+        "description": "The location, used as a seed of the generated name"
       }
     }
   },
@@ -29,6 +31,9 @@
   "outputs": {
     "randomName": {
       "type": "string",
+      "metadata": {
+        "description": "A deterministic unique name generated from the subscription, location, and scenario name"
+      },
       "value": "[variables('randomName')]"
     }
   }

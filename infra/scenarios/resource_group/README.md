@@ -18,21 +18,25 @@ This scenario targets the subscription scope and delegates the actual resource g
 
 ## Parameters
 
-| Parameter  | Type     | Default                                       | Description                                                                                |
-| ---------- | -------- | --------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `name`     | `string` | _required_                                    | Scenario name used to derive the resource group name (`rg-templatebicep-{name}`) and as the default `scenario` tag. |
-| `location` | `string` | _required_                                    | Azure region where the resource group is created.                                          |
-| `tags`     | `object` | `{ scenario: name, managedBy: 'bicep' }`      | Tags applied to the resource group.                                                        |
+<!-- BEGIN GENERATED: parameters -->
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | _(required)_ | The name of the scenario, used to derive resource names. |
+| `location` | `string` | _(required)_ | The location for the resource group. |
+| `tags` | `object` | `{ scenario: name, managedBy: 'bicep' }` | Tags applied to the resource group. |
+<!-- END GENERATED: parameters -->
 
 The resource group name is derived as `rg-templatebicep-{name}`.
 
 ## Outputs
 
-| Output                  | Type     | Description                                  |
-| ----------------------- | -------- | -------------------------------------------- |
-| `resourceGroupId`       | `string` | Resource ID of the created resource group.   |
-| `resourceGroupName`     | `string` | Name of the created resource group.          |
-| `resourceGroupLocation` | `string` | Location of the created resource group.      |
+<!-- BEGIN GENERATED: outputs -->
+| Output | Type | Description |
+| --- | --- | --- |
+| `resourceGroupId` | `string` | The resource ID of the created resource group. |
+| `resourceGroupName` | `string` | The name of the created resource group. |
+| `resourceGroupLocation` | `string` | The location of the created resource group. |
+<!-- END GENERATED: outputs -->
 
 ## Usage
 
@@ -62,16 +66,19 @@ make deploy SCENARIO=resource_group
 
 ## Architecture
 
+<!-- BEGIN GENERATED: architecture -->
 ```text
 infra/
 ├── modules/
-│   └── resource_group/
-│       └── main.bicep       # Reusable resource group module
+│   ├── naming/main.bicep
+│   └── resource_group/main.bicep
 └── scenarios/
     └── resource_group/
-        ├── main.bicep       # Scenario entry point (this scenario)
-        ├── main.bicepparam  # Parameter file
-        └── main.json        # Compiled ARM template
+        ├── main.bicep
+        ├── main.bicepparam
+        ├── main.json
+        └── README.md
 ```
+<!-- END GENERATED: architecture -->
 
 The scenario targets `subscription` scope and invokes the module through a `module` declaration with a relative path. The module is itself subscription-scoped because resource groups are subscription-level resources.

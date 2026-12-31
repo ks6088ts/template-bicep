@@ -1,13 +1,17 @@
 // ------------------
+//    TYPES
+// ------------------
+
+@export()
+@description('Kinds of resources that a role assignment can be scoped to.')
+type roleTargetKind = 'CognitiveServicesAccount' | 'StorageAccount'
+
+// ------------------
 //    PARAMETERS
 // ------------------
 
 @description('Kind of the resource that the role is scoped to.')
-@allowed([
-  'CognitiveServicesAccount'
-  'StorageAccount'
-])
-param targetKind string
+param targetKind roleTargetKind
 
 @description('Name of the target resource (Cognitive Services account or Storage account).')
 param targetName string
